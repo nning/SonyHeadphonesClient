@@ -159,6 +159,7 @@ These apply to `libmdr`, `libmdr-bt`, their shared libraries and the `client`.
 | Option | Default | Description |
 | --- | --- | --- |
 | `MDR_BUILD_BT` | `ON` | Build `libmdr-bt` and its platform Bluetooth backends.  |
+| `MDR_BT_NULL_BLUETOOTH` | `OFF` | Build `libmdr-bt` with a stub Bluetooth backend (Classic and BLE), without native Bluetooth dependencies. Applies to both static and shared libraries. |
 | `MDR_BT_BLE_SUPPORT` | `ON` | With `MDR_BUILD_BT=ON`, define `MDR_BT_BLE_SUPPORT` and build optional Bluetooth LE backends alongside Classic Bluetooth backends. |
 
 #### `client`
@@ -177,6 +178,7 @@ These apply to `libmdr`, `libmdr-bt`, their shared libraries and the `client`.
 | Client with checked-in generated sources | `MDR_BUILD_CLIENT=ON`, `MDR_BUILD_BT=ON`, `MDR_BUILD_CODEGEN=OFF` |
 | Windows compatibility client build config (Classic Bluetooth only, static CRT/UCRT linkage, threading disabled, and use YY-Thunks for API compat) | `-DMDR_BT_BLE_SUPPORT=OFF -DMDR_MSVC_STATIC_CRT=ON -DMDR_MSVC_DYNAMIC_UCRT=OFF -DMDR_CLIENT_THREADED=OFF -DMDR_MSVC_CLIENT_YY_THUNKS=ON` |
 | Protocol library without Bluetooth backends | `MDR_BUILD_CLIENT=OFF`, `MDR_BUILD_BT=OFF`, `MDR_BUILD_CODEGEN=OFF`, `MDR_BUILD_TESTING=OFF` |
+| Libraries with stub Bluetooth backends for platform porting | `MDR_BUILD_CLIENT=OFF`, `MDR_BUILD_BT=ON`, `MDR_BT_NULL_BLUETOOTH=ON`, `MDR_BUILD_CODEGEN=OFF`, `MDR_BUILD_TESTING=OFF` |
 | Codegen targets only | `MDR_BUILD_CLIENT=OFF`, `MDR_BUILD_BT=OFF`, `MDR_BUILD_CODEGEN=ON`, `MDR_BUILD_TESTING=OFF`; build target `mdr_codegen` |
 
 ## Debugging (client)
@@ -202,6 +204,40 @@ With the CMake option `MDR_CLIENT_DEBUGGER`, the **Protocol Debugger** option be
 The Protocol Debugger allows you to *view, replay, modify and send* manipulated packets to a real device, and is enabled by default in nightly CI builds.
 
 See the [Packet Capture and Test Contribution Guide](./tests/) for usage, bug reporting, and what to do when the device disconnects unexpectedly.
+
+## Testing
+
+You can build the `mdr_tests` target and run `ctest` in it to run the tests. Appropriate [CMake Options](#cmake-options) must be set accordingly to enable tests to be built and ran. You may also reference the [CI Script](./.github/workflows/cmake.yml) for more details.
+
+```bash
+cmake --build . --target mdr_tests
+ctest
+```
+
+Expected output (with possibly more models, etc.):
+
+```bash
+PS D:\SonyHeadphonesClient\out\build\x64-MinSizeRel> ctest
+Test project D:/SonyHeadphonesClient/out/build/x64-MinSizeRel
+    Start 1: mdr-c-abi
+1/6 Test #1: mdr-c-abi ........................   Passed    0.12 sec
+    Start 2: WF-1000XM5-6.1.0
+2/6 Test #2: WF-1000XM5-6.1.0 .................   Passed    0.06 sec
+    Start 3: WF-LC900-2.0.3
+3/6 Test #3: WF-LC900-2.0.3 ...................   Passed    0.02 sec
+    Start 4: WF-LC900-2.0.3-equalizer
+4/6 Test #4: WF-LC900-2.0.3-equalizer .........   Passed    0.02 sec
+    Start 5: WF-LC900-2.0.3-listening
+5/6 Test #5: WF-LC900-2.0.3-listening .........   Passed    0.03 sec
+    Start 6: WH-1000XM3-4.5.2
+6/6 Test #6: WH-1000XM3-4.5.2 .................   Passed    0.03 sec
+
+100% tests passed, 0 tests failed out of 6
+
+Total Test time (real) =   0.30 sec
+```
+
+**NOTE:** This is automatically run in CI.
 
 ## Accessing C++ Implementation Details
 
