@@ -3189,6 +3189,8 @@ MDRResult mdrHeadphonesSetPairedDevice(MDRHeadphones* headphones, const MDRPaire
         h->mDetailsV2.mPairedDeviceDisconnectMac.stage(value);
         break;
     case MDR_PAIRED_DEVICE_SELECT_PLAYBACK:
+        // The device answers with a fresh result; do not report an old refusal.
+        h->mDetailsV2.mSourceSwitchControlResult = mdr::v2::t2::SourceSwitchControlResult::SUCCESS;
         h->mDetailsV2.mMultipointDeviceMac.stage(value);
         break;
     case MDR_PAIRED_DEVICE_UNPAIR:
