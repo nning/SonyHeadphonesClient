@@ -8,10 +8,6 @@
 
 typedef struct MDRHeadphones MDRHeadphones;
 
-/* Reads cached values without device I/O. Before a report, fields retain their defaults.
- * CURRENT is the latest device-reported value; ACKs do not update ordinary properties.
- * DESIRED preserves local edits until completion, then follows subsequent device reports.
- * Read-only fields do not switch views. One-shot action fields may reset on completion. */
 typedef uint32_t MDRPropertyType;
 #define MDR_PROPERTY_CURRENT ((MDRPropertyType)0u)
 #define MDR_PROPERTY_DESIRED ((MDRPropertyType)1u)
@@ -30,9 +26,12 @@ typedef uint32_t MDRFeatureAvailability;
 #define MDR_AVAILABILITY_AVAILABLE ((MDRFeatureAvailability)2u)
 
 typedef uint32_t MDRTimeoutType;
-#define MDR_TIMEOUT_DEFAULT ((MDRTimeoutType)0u) // In milliseconds
-#define MDR_TIMEOUT_ACK ((MDRTimeoutType)1u) // In milliseconds
-#define MDR_TIMEOUT_ACK_RETRIES ((MDRTimeoutType)2u) // No. of retries to perform before dropping the connection
+// In milliseconds
+#define MDR_TIMEOUT_DEFAULT ((MDRTimeoutType)0u)
+// In milliseconds
+#define MDR_TIMEOUT_ACK ((MDRTimeoutType)1u)
+// No. of retries to perform before dropping the connection
+#define MDR_TIMEOUT_ACK_RETRIES ((MDRTimeoutType)2u)
 
 typedef uint32_t MDRHeadphonesInitFlags;
 #define MDR_HEADPHONES_INIT_NONE ((MDRHeadphonesInitFlags)0u)
@@ -55,10 +54,12 @@ typedef uint32_t MDRHeadphonesInitFlags;
 #define MDR_HEADPHONES_INIT_FIRMWARE_UPDATE ((MDRHeadphonesInitFlags)(1u << 16u))
 #define MDR_HEADPHONES_INIT_ALERT ((MDRHeadphonesInitFlags)(1u << 17u))
 #define MDR_HEADPHONES_INIT_LOG ((MDRHeadphonesInitFlags)(1u << 18u))
+#define MDR_HEADPHONES_INIT_VOICE_ASSISTANT ((MDRHeadphonesInitFlags)(1u << 19u))
 // Init for device identification (e.g. device model, supported features, etc.)
-#define MDR_HEADPHONES_INIT_DISCOVERY ((MDRHeadphonesInitFlags)(MDR_HEADPHONES_INIT_IDENTITY | MDR_HEADPHONES_INIT_SUPPORT_FUNCTIONS))
+#define MDR_HEADPHONES_INIT_DISCOVERY                                                                                  \
+    ((MDRHeadphonesInitFlags)(MDR_HEADPHONES_INIT_IDENTITY | MDR_HEADPHONES_INIT_SUPPORT_FUNCTIONS))
 // Full init across all features that a device may support
-#define MDR_HEADPHONES_INIT_DEFAULT ((MDRHeadphonesInitFlags)((MDR_HEADPHONES_INIT_LOG << 1u) - 1u))
+#define MDR_HEADPHONES_INIT_DEFAULT ((MDRHeadphonesInitFlags)((MDR_HEADPHONES_INIT_VOICE_ASSISTANT << 1u) - 1u))
 
 typedef uint32_t MDRHeadphonesSyncFlags;
 #define MDR_HEADPHONES_SYNC_NONE ((MDRHeadphonesSyncFlags)0u)
@@ -99,13 +100,14 @@ typedef uint32_t MDRFeature;
 #define MDR_FEATURE_CONNECTION_MODE ((MDRFeature)27u)
 #define MDR_FEATURE_SAFE_LISTENING ((MDRFeature)28u)
 #define MDR_FEATURE_SOURCE_SWITCH_CONTROL ((MDRFeature)29u)
-/* Individual listening modes offered under MDR_FEATURE_LISTENING_MODE. */
 #define MDR_FEATURE_LISTENING_BACKGROUND_MUSIC ((MDRFeature)30u)
 #define MDR_FEATURE_LISTENING_CINEMA ((MDRFeature)31u)
 #define MDR_FEATURE_LISTENING_VOICE_BOOST ((MDRFeature)32u)
 #define MDR_FEATURE_LISTENING_SOUND_LEAKAGE_REDUCTION ((MDRFeature)33u)
 #define MDR_FEATURE_WEARING_STATUS ((MDRFeature)34u)
-#define MDR_FEATURE_MAX_VALUE MDR_FEATURE_WEARING_STATUS
+#define MDR_FEATURE_VOICE_ASSISTANT ((MDRFeature)35u)
+#define MDR_FEATURE_WIND_NOISE_REDUCTION ((MDRFeature)36u)
+#define MDR_FEATURE_MAX_VALUE MDR_FEATURE_WIND_NOISE_REDUCTION
 
 typedef uint32_t MDREvent;
 #define MDR_EVENT_NONE ((MDREvent)0u)
@@ -139,6 +141,7 @@ typedef uint32_t MDREvent;
 #define MDR_EVENT_NEED_SYNC ((MDREvent)22u)
 #define MDR_EVENT_UNHANDLED ((MDREvent)23u)
 #define MDR_EVENT_WEARING_STATUS_CHANGED ((MDREvent)24u)
+#define MDR_EVENT_VOICE_ASSISTANT_CHANGED ((MDREvent)25u)
 
 typedef uint32_t MDRPacketDirection;
 #define MDR_PACKET_DIRECTION_RX ((MDRPacketDirection)0u)
@@ -153,16 +156,52 @@ typedef uint32_t MDRText;
 #define MDR_TEXT_TRACK_TITLE ((MDRText)6u)
 #define MDR_TEXT_TRACK_ALBUM ((MDRText)7u)
 #define MDR_TEXT_TRACK_ARTIST ((MDRText)8u)
-#define MDR_TEXT_PAIRED_DEVICE_ID ((MDRText)9u)
-#define MDR_TEXT_PAIRED_DEVICE_NAME ((MDRText)10u)
-#define MDR_TEXT_GENERAL_SETTING_SUBJECT ((MDRText)11u)
-#define MDR_TEXT_GENERAL_SETTING_SUMMARY ((MDRText)12u)
-#define MDR_TEXT_LAST_ERROR ((MDRText)13u)
-#define MDR_TEXT_LAST_ALERT ((MDRText)14u)
-#define MDR_TEXT_LAST_INTERACTION ((MDRText)15u)
-#define MDR_TEXT_LAST_DEVICE_MESSAGE ((MDRText)16u)
-/* Indexed like @ref mdrHeadphonesGetEqualizerPresets. */
-#define MDR_TEXT_EQUALIZER_PRESET_NAME ((MDRText)17u)
+#define MDR_TEXT_TRACK_GENRE ((MDRText)9u)
+#define MDR_TEXT_PAIRED_DEVICE_ID ((MDRText)10u)
+#define MDR_TEXT_PAIRED_DEVICE_NAME ((MDRText)11u)
+#define MDR_TEXT_GENERAL_SETTING_SUBJECT ((MDRText)12u)
+#define MDR_TEXT_GENERAL_SETTING_SUMMARY ((MDRText)13u)
+#define MDR_TEXT_LAST_ERROR ((MDRText)14u)
+#define MDR_TEXT_LAST_ALERT ((MDRText)15u)
+#define MDR_TEXT_LAST_INTERACTION ((MDRText)16u)
+#define MDR_TEXT_LAST_DEVICE_MESSAGE ((MDRText)17u)
+// Indexed like @ref mdrHeadphonesGetEqualizerPresets.
+#define MDR_TEXT_EQUALIZER_PRESET_NAME ((MDRText)18u)
+// Indexed with @ref MDR_GENERAL_SETTING_OPTION_INDEX.
+#define MDR_TEXT_GENERAL_SETTING_OPTION_SUBJECT ((MDRText)19u)
+#define MDR_TEXT_GENERAL_SETTING_OPTION_SUMMARY ((MDRText)20u)
+
+// Text index of option `option` of general setting `setting` (@ref MDRGeneralSettingInfo.index).
+#define MDR_GENERAL_SETTING_OPTION_INDEX(setting, option) ((((uint32_t)(option)) << 8u) | ((uint32_t)(setting) & 0xffu))
+
+// `index` is ignored unless the key documents it.
+typedef uint32_t MDRValue;
+#define MDR_VALUE_PLAYBACK_VOLUME_MIN ((MDRValue)1u)
+#define MDR_VALUE_PLAYBACK_VOLUME_MAX ((MDRValue)2u)
+#define MDR_VALUE_PLAYBACK_VOLUME_STEP ((MDRValue)3u)
+#define MDR_VALUE_AMBIENT_LEVEL_MIN ((MDRValue)4u)
+#define MDR_VALUE_AMBIENT_LEVEL_MAX ((MDRValue)5u)
+#define MDR_VALUE_AMBIENT_LEVEL_STEP ((MDRValue)6u)
+// `index` is the band count (@ref MDREqualizer.band_count), not a band. It must match the layout the device reported;
+// before the first report, only the default 5- and 10-band layouts exist. Anything else is MDR_RESULT_ERROR_NOT_FOUND.
+#define MDR_VALUE_EQUALIZER_BAND_MIN ((MDRValue)7u)
+#define MDR_VALUE_EQUALIZER_BAND_MAX ((MDRValue)8u)
+#define MDR_VALUE_EQUALIZER_BAND_STEP ((MDRValue)9u)
+#define MDR_VALUE_EQUALIZER_CLEAR_BASS_MIN ((MDRValue)10u)
+#define MDR_VALUE_EQUALIZER_CLEAR_BASS_MAX ((MDRValue)11u)
+#define MDR_VALUE_EQUALIZER_CLEAR_BASS_STEP ((MDRValue)12u)
+#define MDR_VALUE_VOICE_GUIDANCE_VOLUME_MIN ((MDRValue)13u)
+#define MDR_VALUE_VOICE_GUIDANCE_VOLUME_MAX ((MDRValue)14u)
+#define MDR_VALUE_VOICE_GUIDANCE_VOLUME_STEP ((MDRValue)15u)
+#define MDR_VALUE_AUTO_POWER_OFF_OPTION_COUNT ((MDRValue)16u)
+// Minutes of option `index` (< MDR_VALUE_AUTO_POWER_OFF_OPTION_COUNT); 0 means never.
+#define MDR_VALUE_AUTO_POWER_OFF_OPTION ((MDRValue)17u)
+// Centre frequency in Hz of band `index` in the desired layout (see @ref MDREqualizer.band_count).
+#define MDR_VALUE_EQUALIZER_BAND_FREQUENCY ((MDRValue)18u)
+// 1 if the option's texts are identifiers for the caller to localize, 0 if they're display text. Options are encoded
+// independently of their setting's @ref MDRGeneralSettingInfo.text_is_key. Indexed with
+// @ref MDR_GENERAL_SETTING_OPTION_INDEX.
+#define MDR_VALUE_GENERAL_SETTING_OPTION_TEXT_IS_KEY ((MDRValue)19u)
 
 typedef uint32_t MDRAudioCodec;
 #define MDR_AUDIO_CODEC_UNKNOWN ((MDRAudioCodec)0u)
@@ -208,10 +247,9 @@ typedef uint32_t MDRSourceSwitchControlResult;
 typedef uint32_t MDRNoiseMode;
 #define MDR_NOISE_MODE_OFF ((MDRNoiseMode)0u)
 #define MDR_NOISE_MODE_CANCELLING ((MDRNoiseMode)1u)
-#define MDR_NOISE_MODE_V1_ON ((MDRNoiseMode)1u)
 #define MDR_NOISE_MODE_AMBIENT ((MDRNoiseMode)2u)
-/* V1 ambient_level: noise cancelling (-1 internally); otherwise 0..20. V2 accepts only 0..20. */
-#define MDR_NOISE_AMBIENT_LEVEL_V1_NOISE_CANCELLING ((uint32_t)255u)
+// Requires @ref MDR_FEATURE_WIND_NOISE_REDUCTION.
+#define MDR_NOISE_MODE_WIND_NOISE_REDUCTION ((MDRNoiseMode)3u)
 
 typedef uint32_t MDRAdaptiveSensitivity;
 #define MDR_ADAPTIVE_SENSITIVITY_UNKNOWN ((MDRAdaptiveSensitivity)0u)
@@ -239,13 +277,37 @@ typedef uint32_t MDRSpeakTimeout;
 #define MDR_SPEAK_TIMEOUT_LONG ((MDRSpeakTimeout)3u)
 #define MDR_SPEAK_TIMEOUT_MANUAL ((MDRSpeakTimeout)4u)
 
-/* Mutually exclusive. MDR_LISTENING_STANDARD means none is active. */
 typedef uint32_t MDRListeningMode;
 #define MDR_LISTENING_STANDARD ((MDRListeningMode)0u)
 #define MDR_LISTENING_BACKGROUND_MUSIC ((MDRListeningMode)1u)
 #define MDR_LISTENING_CINEMA ((MDRListeningMode)2u)
 #define MDR_LISTENING_VOICE_BOOST ((MDRListeningMode)3u)
 #define MDR_LISTENING_SOUND_LEAKAGE_REDUCTION ((MDRListeningMode)4u)
+
+typedef uint32_t MDRListeningBlocker;
+#define MDR_LISTENING_BLOCKER_NONE ((MDRListeningBlocker)0u)
+#define MDR_LISTENING_BLOCKER_CALL ((MDRListeningBlocker)(1u << 0u))
+#define MDR_LISTENING_BLOCKER_LE_AUDIO ((MDRListeningBlocker)(1u << 1u))
+#define MDR_LISTENING_BLOCKER_VOICE_ASSISTANT ((MDRListeningBlocker)(1u << 2u))
+#define MDR_LISTENING_BLOCKER_LISTENING_MODE ((MDRListeningBlocker)(1u << 3u))
+#define MDR_LISTENING_BLOCKER_OTHER ((MDRListeningBlocker)(1u << 4u))
+
+typedef uint32_t MDRVoiceAssistant;
+#define MDR_VOICE_ASSISTANT_NONE ((MDRVoiceAssistant)0u)
+#define MDR_VOICE_ASSISTANT_VOICE_RECOGNITION ((MDRVoiceAssistant)1u)
+#define MDR_VOICE_ASSISTANT_GOOGLE_ASSISTANT ((MDRVoiceAssistant)2u)
+#define MDR_VOICE_ASSISTANT_AMAZON_ALEXA ((MDRVoiceAssistant)3u)
+#define MDR_VOICE_ASSISTANT_TENCENT_XIAOWEI ((MDRVoiceAssistant)4u)
+#define MDR_VOICE_ASSISTANT_SONY_VOICE_CONTROL ((MDRVoiceAssistant)5u)
+#define MDR_VOICE_ASSISTANT_OTHER_DEVICE ((MDRVoiceAssistant)6u)
+#define MDR_VOICE_ASSISTANT_UNKNOWN ((MDRVoiceAssistant)255u)
+
+typedef uint32_t MDRVoiceAssistantKey;
+#define MDR_VOICE_ASSISTANT_KEY_UNKNOWN ((MDRVoiceAssistantKey)0u)
+#define MDR_VOICE_ASSISTANT_KEY_FIXED_BUTTON ((MDRVoiceAssistantKey)1u)
+#define MDR_VOICE_ASSISTANT_KEY_TOUCH_PANEL ((MDRVoiceAssistantKey)2u)
+#define MDR_VOICE_ASSISTANT_KEY_ASSIGNABLE_BUTTON ((MDRVoiceAssistantKey)3u)
+#define MDR_VOICE_ASSISTANT_KEY_ASSIGNABLE_SENSOR ((MDRVoiceAssistantKey)4u)
 
 typedef uint32_t MDRRoomSize;
 #define MDR_ROOM_UNKNOWN ((MDRRoomSize)0u)
@@ -306,6 +368,8 @@ typedef uint32_t MDRAlertAction;
 typedef uint32_t MDRGeneralSettingType;
 #define MDR_GENERAL_SETTING_UNKNOWN ((MDRGeneralSettingType)0u)
 #define MDR_GENERAL_SETTING_BOOLEAN ((MDRGeneralSettingType)1u)
+// One of @ref MDRGeneralSettingInfo.option_count options; see @ref MDR_TEXT_GENERAL_SETTING_OPTION_SUBJECT.
+#define MDR_GENERAL_SETTING_LIST ((MDRGeneralSettingType)2u)
 
 typedef uint32_t MDRAssignableAction;
 #define MDR_ASSIGNABLE_NONE ((MDRAssignableAction)0u)
@@ -365,7 +429,6 @@ typedef struct MDRModel
 typedef struct MDRBattery
 {
     MDRBatteryPart part;
-    MDRBoolean present;
     uint32_t level_percent;
     uint32_t update_threshold_percent;
     MDRChargingState charging;
@@ -406,10 +469,29 @@ typedef struct MDRListening
     MDRRoomSize background_room;
 } MDRListening;
 
+typedef struct MDRListeningStatus
+{
+    MDRBoolean available;
+    MDRListeningBlocker blockers;
+} MDRListeningStatus;
+
+typedef struct MDRVoiceAssistantSettings
+{
+    MDRVoiceAssistant assistant;
+    MDRBoolean available;
+    MDRVoiceAssistantKey key;
+} MDRVoiceAssistantSettings;
+
+typedef struct MDRVoiceAssistantOption
+{
+    MDRVoiceAssistant assistant;
+    MDRBoolean available;
+} MDRVoiceAssistantOption;
+
 typedef struct MDREqualizer
 {
     MDREqualizerPreset preset;
-    int32_t clear_bass; /* -10..10 */
+    int32_t clear_bass; // MDR_VALUE_EQUALIZER_CLEAR_BASS_*
     uint32_t band_count;
     MDRBoolean dsee_enabled;
     MDRDSEEType dsee_type;
@@ -442,12 +524,19 @@ typedef struct MDRGeneralSettingInfo
     uint32_t index;
     MDRGeneralSettingType type;
     MDRBoolean writable;
+    // MDR_GENERAL_SETTING_LIST only; 0 otherwise.
+    uint32_t option_count;
+    // MDR_TRUE: the subject/summary texts are identifiers (e.g. "SIDETONE_SETTING") for the caller to localize,
+    // MDR_FALSE: they're display text already.
+    // @ref MDR_VALUE_GENERAL_SETTING_OPTION_TEXT_IS_KEY.
+    MDRBoolean text_is_key;
 } MDRGeneralSettingInfo;
 
 typedef struct MDRGeneralSetting
 {
     uint32_t index;
-    MDRBoolean boolean_value;
+    MDRBoolean boolean_value; // MDR_GENERAL_SETTING_BOOLEAN
+    uint32_t list_value; // MDR_GENERAL_SETTING_LIST: option index, < option_count
 } MDRGeneralSetting;
 
 typedef uint32_t MDRAssignableActionKeyLocation;
@@ -484,7 +573,7 @@ typedef struct MDRPower
 typedef struct MDRVoiceGuidance
 {
     MDRBoolean enabled;
-    int32_t volume; /* -2..2 where volume control is supported. */
+    int32_t volume; // MDR_VALUE_VOICE_GUIDANCE_VOLUME_*
 } MDRVoiceGuidance;
 
 typedef struct MDRConnectionMode
@@ -629,6 +718,13 @@ MDR_API MDRResult mdrHeadphonesGetFeature(MDRHeadphones* headphones, MDRFeature 
                                           MDRFeatureAvailability* out_availability);
 MDR_API MDRResult mdrHeadphonesGetText(MDRHeadphones* headphones, MDRText text, uint32_t index, char* buffer,
                                        uint32_t* inout_size);
+/**
+ * @brief Reads one device value; see @ref MDRValue for the keys and what index means for each.
+ * @return MDR_RESULT_INPROGRESS before initialization completes, MDR_RESULT_ERROR_NOT_SUPPORTED when the
+ *         device lacks the feature, MDR_RESULT_ERROR_NOT_FOUND for an out-of-range index, and
+ *         MDR_RESULT_ERROR_INVALID_ARGUMENT for an unknown key.
+ */
+MDR_API MDRResult mdrHeadphonesGetValue(MDRHeadphones* headphones, MDRValue value, uint32_t index, int32_t* out_value);
 
 /* Model, battery, and playback. */
 MDR_API MDRResult mdrHeadphonesGetModel(MDRHeadphones* headphones, MDRModel* out_identity);
@@ -636,10 +732,9 @@ MDR_API MDRResult mdrHeadphonesGetBatteries(MDRHeadphones* headphones, MDRBatter
 /**
  * @brief Reads the playback status and the selected volume view.
  */
-MDR_API MDRResult mdrHeadphonesGetPlayback(MDRHeadphones* headphones, MDRPropertyType type,
-                                           MDRPlayback* out_playback);
+MDR_API MDRResult mdrHeadphonesGetPlayback(MDRHeadphones* headphones, MDRPropertyType type, MDRPlayback* out_playback);
 /**
- * @brief Stages a playback volume in the range 0..30 without changing playback status.
+ * @brief Stages a playback volume within MDR_VALUE_PLAYBACK_VOLUME_* without changing playback status.
  * @note Applied only through @ref mdrHeadphonesRequestCommit.
  */
 MDR_API MDRResult mdrHeadphonesSetPlaybackVolume(MDRHeadphones* headphones, uint32_t volume);
@@ -658,15 +753,26 @@ MDR_API MDRResult mdrHeadphonesGetSpeakToChat(MDRHeadphones* headphones, MDRProp
 MDR_API MDRResult mdrHeadphonesSetSpeakToChat(MDRHeadphones* headphones, const MDRSpeakToChat* speak_to_chat);
 MDR_API MDRResult mdrHeadphonesGetListening(MDRHeadphones* headphones, MDRPropertyType type,
                                             MDRListening* out_listening);
+/**
+ * @brief Stages a listening mode. Only the mode that changes is sent; Standard turns the active one off.
+ * @return @ref MDR_RESULT_ERROR_NOT_SUPPORTED if the device does not offer the mode, or currently refuses it
+ *         (see @ref mdrHeadphonesGetListeningStatus). A mode the device refuses by the time of commit is not sent.
+ */
 MDR_API MDRResult mdrHeadphonesSetListening(MDRHeadphones* headphones, const MDRListening* listening);
+/**
+ * @brief Whether the device currently accepts @p mode, as last reported. Unreported modes read available.
+ *        Updated on @ref MDR_EVENT_LISTENING_MODE_CHANGED.
+ */
+MDR_API MDRResult mdrHeadphonesGetListeningStatus(MDRHeadphones* headphones, MDRListeningMode mode,
+                                                  MDRListeningStatus* out_status);
 MDR_API MDRResult mdrHeadphonesGetEqualizer(MDRHeadphones* headphones, MDRPropertyType type,
                                             MDREqualizer* out_equalizer);
 MDR_API MDRResult mdrHeadphonesSetEqualizerPreset(MDRHeadphones* headphones, MDREqualizerPreset preset);
 MDR_API MDRResult mdrHeadphonesSetEqualizerClearBass(MDRHeadphones* headphones, int32_t clear_bass);
 MDR_API MDRResult mdrHeadphonesSetDSEE(MDRHeadphones* headphones, MDRBoolean enabled);
-/* Counts are element counts, not byte sizes. Five bands accept -10..10; ten accept -6..6. */
-MDR_API MDRResult mdrHeadphonesGetEqualizerBands(MDRHeadphones* headphones, MDRPropertyType type,
-                                                 int32_t* bands, uint32_t* inout_count);
+/* Counts are element counts, not byte sizes. Band ranges: MDR_VALUE_EQUALIZER_BAND_*. */
+MDR_API MDRResult mdrHeadphonesGetEqualizerBands(MDRHeadphones* headphones, MDRPropertyType type, int32_t* bands,
+                                                 uint32_t* inout_count);
 MDR_API MDRResult mdrHeadphonesSetEqualizerBands(MDRHeadphones* headphones, const int32_t* bands, uint32_t count);
 
 /**
@@ -681,8 +787,7 @@ MDR_API MDRResult mdrHeadphonesGetEqualizerPresets(MDRHeadphones* headphones, MD
 MDR_API MDRResult mdrHeadphonesGetPairedDevices(MDRHeadphones* headphones, MDRPairedDevice* devices,
                                                 uint32_t* inout_count);
 MDR_API MDRResult mdrHeadphonesSetPairedDevice(MDRHeadphones* headphones, const MDRPairedDeviceAction* action);
-MDR_API MDRResult mdrHeadphonesGetPairing(MDRHeadphones* headphones, MDRPropertyType type,
-                                          MDRPairing* out_pairing);
+MDR_API MDRResult mdrHeadphonesGetPairing(MDRHeadphones* headphones, MDRPropertyType type, MDRPairing* out_pairing);
 MDR_API MDRResult mdrHeadphonesSetPairing(MDRHeadphones* headphones, const MDRPairing* pairing);
 
 /**
@@ -724,8 +829,8 @@ MDR_API MDRResult mdrHeadphonesSetAlertResponse(MDRHeadphones* headphones, MDRAl
 /* General settings and assignable controls. */
 MDR_API MDRResult mdrHeadphonesGetGeneralSettingInfo(MDRHeadphones* headphones, MDRGeneralSettingInfo* settings,
                                                      uint32_t* inout_count);
-MDR_API MDRResult mdrHeadphonesGetGeneralSetting(MDRHeadphones* headphones, MDRPropertyType type,
-                                                 uint32_t index, MDRGeneralSetting* out_setting);
+MDR_API MDRResult mdrHeadphonesGetGeneralSetting(MDRHeadphones* headphones, MDRPropertyType type, uint32_t index,
+                                                 MDRGeneralSetting* out_setting);
 MDR_API MDRResult mdrHeadphonesSetGeneralSetting(MDRHeadphones* headphones, const MDRGeneralSetting* setting);
 MDR_API MDRResult mdrHeadphonesGetAssignableControls(MDRHeadphones* headphones, MDRPropertyType type,
                                                      MDRAssignableControl* out_controls, uint32_t* inout_count);
@@ -741,6 +846,23 @@ MDR_API MDRResult mdrHeadphonesSetPower(MDRHeadphones* headphones, const MDRPowe
 MDR_API MDRResult mdrHeadphonesGetVoiceGuidance(MDRHeadphones* headphones, MDRPropertyType type,
                                                 MDRVoiceGuidance* out_voice_guidance);
 MDR_API MDRResult mdrHeadphonesSetVoiceGuidance(MDRHeadphones* headphones, const MDRVoiceGuidance* voice_guidance);
+/**
+ * @brief The voice assistant the device's assistant key invokes. Requires @ref MDR_FEATURE_VOICE_ASSISTANT.
+ *        Updated on @ref MDR_EVENT_VOICE_ASSISTANT_CHANGED.
+ */
+MDR_API MDRResult mdrHeadphonesGetVoiceAssistant(MDRHeadphones* headphones, MDRPropertyType type,
+                                                 MDRVoiceAssistantSettings* out_settings);
+/**
+ * @brief The assistants the device advertised, in its order. Empty until the device reports them.
+ */
+MDR_API MDRResult mdrHeadphonesGetVoiceAssistantOptions(MDRHeadphones* headphones, MDRVoiceAssistantOption* options,
+                                                        uint32_t* inout_count);
+/**
+ * @brief Stages @p assistant, which must be an advertised option.
+ * @return @ref MDR_RESULT_ERROR_NOT_SUPPORTED if it is not advertised, or the device currently refuses it
+ *         (settings or option unavailable). One refused by the time of commit is not sent.
+ */
+MDR_API MDRResult mdrHeadphonesSetVoiceAssistant(MDRHeadphones* headphones, MDRVoiceAssistant assistant);
 MDR_API MDRResult mdrHeadphonesGetConnectionMode(MDRHeadphones* headphones, MDRPropertyType type,
                                                  MDRConnectionMode* out_mode);
 MDR_API MDRResult mdrHeadphonesSetConnectionMode(MDRHeadphones* headphones, const MDRConnectionMode* mode);

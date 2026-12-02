@@ -7,13 +7,15 @@ There's no [Release](https://github.com/mos9527/SonyHeadphonesClient/releases) b
 [![Build](https://github.com/mos9527/sonyheadphonesclient/actions/workflows/cmake.yml/badge.svg)](https://github.com/mos9527/SonyHeadphonesClient/actions/workflows/cmake.yml)
 [![Nightly Builds](https://img.shields.io/badge/v1compat-builds-cyan)](https://nightly.link/mos9527/SonyHeadphonesClient/workflows/cmake/v1-compat?preview)
 
+![Hero](./docs/images/sc-readme-hero.png)
+
 ## Roadmap
 
 This branch is expected to be merged/released once general support for *all* legacy (`v1` protocol) devices is reached.
 
 These legacy devices are currently being verified against:
 
-- [ ] [WH-1000XM2](https://github.com/mos9527/SonyHeadphonesClient/issues/61), pending retest
+- [x] [WH-1000XM2 (support matrix pending)](https://github.com/mos9527/SonyHeadphonesClient/issues/61)
 - [x] [WH-1000XM3](./docs/device-support/WH-1000XM3.md)
 - [x] WH-1000XM4 (tested by [@Amrsatrio](https://github.com/Amrsatrio))
 
@@ -45,11 +47,25 @@ Besides the broad [native platform support](#platform-support), the client is al
 
 **Live version is available** at: <https://mos9527.com/SonyHeadphonesClient/>
 
-A [Web Serial](https://caniuse.com/web-serial)-supporting browser is required. You can expect the app to work on:
+A browser with [Web Serial](https://caniuse.com/web-serial) support for Bluetooth RFCOMM services is required. You can expect the app to work on:
 
-- Desktop Chrome (89+), and Chromium derivatives (also 89+, e.g. Edge, Opera)
+- [Desktop Chrome (117+)](https://developer.chrome.com/blog/serial-over-bluetooth), and Chromium derivatives (e.g. Edge, Opera)
 - [Android Chrome (148+)](https://chromestatus.com/feature/6043992171085824)
-- [Desktop Firefox (151+)](https://hacks.mozilla.org/2026/05/web-serial-support-in-firefox/)
+
+### Running on Firefox
+
+**Firefox is unsupported by default:** Although [Firefox 151+ supports Web Serial](https://hacks.mozilla.org/2026/05/web-serial-support-in-firefox/), it only exposes serial ports already created by the operating system (e.g. COM ports on Windows) and does not open Bluetooth RFCOMM connections itself. Some workarounds are available, however:
+
+- On Windows, with the headphones paired, run [`tooling/scripts/bluetoothcom-win32.py`](tooling/scripts/bluetoothcom-win32.py) from an Administrator prompt. For example with the XM6:
+
+  ```powershell
+  # usage: python tooling/scripts/bluetoothcom-win32.py --help
+  python tooling/scripts/bluetoothcom-win32.py bind "WH-1000XM6"
+  ```
+
+  This installs Windows' built-in `Standard Serial over Bluetooth link` driver for the headphones' RFCOMM interface, and a COM port will be created afterwards.
+
+**NOTE:** The workarounds may apply to other browsers with WebSerial support only as well.
 
 ## Running Compatibility Builds
 
@@ -114,7 +130,14 @@ This mostly occurs with multipoint setups, and is mostly an implementation probl
   - <https://github.com/bluez/bluez/issues/868>
   - [#65](https://github.com/mos9527/SonyHeadphonesClient/pull/65)
 - Alternatively, the Linux Client App can be used as a fallback. This was introduced in [#63](https://github.com/mos9527/SonyHeadphonesClient/pull/63), where the wearing status of the device is used to control the host player status, thus bypassing AVRCP controls.
-- This is disabled by default. You can enable it via the `--pause-media-on-remove` flag when launching the Client App. Thanks @phedoreanu for the implementation!
+- This is disabled by default. You can enable it via the `--pause-media-on-remove` flag when launching the Client App. Thanks [@phedoreanu](https://github.com/phedoreanu) for the implementation!
+
+
+## See also
+
+- [libmdr-py - offical Python bindings](https://github.com/mos9527/libmdr-py) for `libmdr` and `libmdr-bt`, also providing a dedicated **command-line interface (CLI)**.
+- [Lauscher - a Sailfish OS app for Sony Headphones using libmdr](https://github.com/Wunderfitz/harbour-lauscher) by [@Wunderfitz](https://github.com/Wunderfitz)
+- Feel free to promote yours in [the Discussion page](https://github.com/mos9527/SonyHeadphonesClient/discussions/79)!
 
 ---
 

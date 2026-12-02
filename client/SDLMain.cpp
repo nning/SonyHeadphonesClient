@@ -26,7 +26,6 @@
 
 #include "I18N/Strings.hpp"
 #include "Platform/Platform.hpp"
-#include "Recorder.hpp"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -132,6 +131,12 @@ void mainLoop()
         gRedrawFrames = std::max(gRedrawFrames, 1);
 #endif
     SDL_PumpEvents();
+#ifdef __EMSCRIPTEN__
+    int timingMode{}, timingValue{};
+    emscripten_get_main_loop_timing(&timingMode, &timingValue);
+    if (timingMode != EM_TIMING_SETTIMEOUT || timingValue != kClientPollIntervalMS)
+        emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, kClientPollIntervalMS);
+#endif
     SDL_Event event;
     bool redraw = false;
     bool present = false;
@@ -263,8 +268,6 @@ namespace
 
     struct Options
     {
-        const char* recordDirectory{};
-        const char* replayPath{};
         const char* fontPath{};
         bool showHelp{};
         bool pauseMediaOnRemove{};
@@ -276,14 +279,10 @@ namespace
     {
         mdr::String usage = "Usage: SonyHeadphonesClient\n"
                             "    [-h | --help] Shows this help\n"
-                            "    [--record <capture-folder>] Records device packets automatically to folder\n"
                             "    [--locale ";
         usage += i18n::kLocaleOptionString;
         usage += "] Override application locale selected from the system\n"
                  "    [--font <font-file>] Load an external font without changing application locale\n";
-#ifdef MDR_CLIENT_DEBUGGER
-        usage += "    [--replay <packet-file-or-folder>] Replays devices packets from folder\n";
-#endif
         // Windows specific
 #ifdef _WIN32
         usage += "    [-con | --con] Opens a separate console for diagnostic logs\n";
@@ -294,7 +293,8 @@ namespace
                  "is removed when unsupported by OS otherwise.\n";
 #endif
 #ifdef _WIN32
-        if (!SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "SonyHeadphonesClient - Help", usage.c_str(), gWindow))
+        if (!SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "SonyHeadphonesClient - Help", usage.c_str(),
+                                      gWindow))
             MDR_LOG("Unable to show help dialog: {}", SDL_GetError());
 #else
         std::fputs(usage.c_str(), stderr);
@@ -342,10 +342,7 @@ namespace
                 continue;
             }
 
-            const bool record = std::strcmp(argument, "--record") == 0;
-            const bool replay = std::strcmp(argument, "--replay") == 0;
-            const bool font = std::strcmp(argument, "--font") == 0;
-            if (record || replay || font)
+            if (std::strcmp(argument, "--font") == 0)
             {
                 if (index + 1 >= argc)
                 {
@@ -353,24 +350,16 @@ namespace
                     return false;
                 }
                 const char* path = argv[++index];
-                const char*& destination =
-                    font ? options.fontPath : (record ? options.recordDirectory : options.replayPath);
-                if (destination)
+                if (options.fontPath)
                 {
                     MDR_LOG("{} may only be specified once.", argument);
                     return false;
                 }
-                destination = path;
+                options.fontPath = path;
                 continue;
             }
 
             MDR_LOG("Ignoring unknown argument: {}", argument);
-        }
-
-        if (options.recordDirectory && options.replayPath)
-        {
-            MDR_LOG("--record and --replay cannot be used together.");
-            return false;
         }
         return true;
     }
@@ -430,14 +419,6 @@ int main(int argc, char** argv)
             result = 0;
             break;
         }
-#ifndef MDR_CLIENT_DEBUGGER
-        if (options.replayPath)
-        {
-            MDR_LOG("Packet replay is unavailable because this client was built without the debugger.");
-            result = 2;
-            break;
-        }
-#endif
 
         if (!SDL_Init(SDL_INIT_VIDEO))
         {
@@ -447,30 +428,6 @@ int main(int argc, char** argv)
         if (!options.localeSpecified)
             clientSetAppLocale(GetPreferredAppLocale());
         MDR_LOG("Selected locale: {}", clientGetAppLocale());
-        if (options.recordDirectory)
-        {
-            if (!clientPayloadRecorderConfigure(options.recordDirectory))
-            {
-                MDR_LOG("Unable to prepare capture folder {}: {}", options.recordDirectory, SDL_GetError());
-                break;
-            }
-            MDR_LOG("Recording MDR packets to {}. Existing mdr-packet-*.bin files were cleared. Captures may contain "
-                    "device addresses, names, and playback metadata.",
-                    options.recordDirectory);
-        }
-#ifdef MDR_CLIENT_DEBUGGER
-        if (options.replayPath)
-        {
-            size_t replayed{};
-            if (!clientDebuggerReplayPath(options.replayPath, &replayed))
-            {
-                MDR_LOG("Unable to replay packet path {}: {}", options.replayPath, SDL_GetError());
-                break;
-            }
-            clientEnterDebuggerReplayMode();
-            MDR_LOG("Replayed {} packet(s) from {} in debugger-only mode.", replayed, options.replayPath);
-        }
-#endif
         const float displayScale = clientPlatformGetDisplayScale();
         const SDL_WindowFlags windowFlags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
         if (!clientPlatformInitGraphics(nullptr))
@@ -501,7 +458,13 @@ int main(int argc, char** argv)
             MDR_LOG("Error: clientPlatformInitGraphics(): {}", SDL_GetError());
             break;
         }
+#ifdef __EMSCRIPTEN__
+        // Web vsync changes the scheduler for the entire main loop, including I/O.
+        // mainLoop restores our 25 ms timer after SDL's deferred setting is applied.
+        SDL_SetRenderVSync(gRenderer, 0);
+#else
         SDL_SetRenderVSync(gRenderer, 1);
+#endif
         if (!clientInit(displayScale, options.fontPath))
             break;
         gClientInitialized = true;
@@ -525,10 +488,11 @@ int main(int argc, char** argv)
         {
             MDR_LOG("Error: SDL_CreateThread(): {}", SDL_GetError());
             break;
-        }        
+        }
 #endif
         result = 0;
 #ifdef __EMSCRIPTEN__
+        // Fixed poll interval here. TODO Maybe we can consider using workers...
         emscripten_set_main_loop(
             []
             {
@@ -539,7 +503,7 @@ int main(int argc, char** argv)
                     Shutdown();
                 }
             },
-            0, 1);
+            1000 / kClientPollIntervalMS, 1);
 #else
         while (!gShouldClose)
             mainLoop();
@@ -593,8 +557,8 @@ namespace
         return result;
     }
 
-    void CompleteSave(SaveRequest* request, ClientPlatformSaveBlobResult result,
-                      const char* path, const char* error = nullptr)
+    void CompleteSave(SaveRequest* request, ClientPlatformSaveBlobResult result, const char* path,
+                      const char* error = nullptr)
     {
         request->callback(request->userdata, result, path, error);
         mdr::Destruct(request);
@@ -607,8 +571,8 @@ namespace
         {
             const mdr::String dialogError = SDL_GetError();
             if (WriteBlobFile(request->filename.c_str(), request->data))
-                CompleteSave(request, CLIENT_PLATFORM_SAVE_BLOB_FALLBACK_SAVED,
-                             request->filename.c_str(), dialogError.c_str());
+                CompleteSave(request, CLIENT_PLATFORM_SAVE_BLOB_FALLBACK_SAVED, request->filename.c_str(),
+                             dialogError.c_str());
             else
                 CompleteSave(request, CLIENT_PLATFORM_SAVE_BLOB_FAILED, request->filename.c_str(), SDL_GetError());
         }
@@ -626,14 +590,13 @@ namespace
     void SDLCALL ShowSaveDialog(void* userdata)
     {
         auto* request = static_cast<SaveRequest*>(userdata);
-        SDL_ShowSaveFileDialog(SaveDialogCallback, request, request->window,
-                               &request->filter, 1, request->filename.c_str());
+        SDL_ShowSaveFileDialog(SaveDialogCallback, request, request->window, &request->filter, 1,
+                               request->filename.c_str());
     }
 }
 
-int clientSDLSaveBlob(
-    const char* filename, const unsigned char* data, size_t dataSize, const char* mimeType,
-    SDL_Window* window, ClientPlatformSaveBlobCallback callback, void* userdata)
+int clientSDLSaveBlob(const char* filename, const unsigned char* data, size_t dataSize, const char* mimeType,
+                      SDL_Window* window, ClientPlatformSaveBlobCallback callback, void* userdata)
 {
     if (!filename || !*filename || !data || !dataSize || !mimeType || !*mimeType || !window || !callback)
     {

@@ -2,67 +2,49 @@
 
 On-device packet captures for tests are always welcome. This guide also provides instructions for debugging malformed packets, which usually implies a bug in our protocol implementation (and you should report it too!).
 
-> [!WARNING]
-> Packet captures may contain Bluetooth addresses, device names, media
-> metadata, unique identifiers, and other private information. Run
-> `tooling/scrub-capture.py` over a capture before committing it, and check
-> what is left - see [Scrub personal data](#scrub-personal-data).
+## Capture with the Protocol Debugger
 
+When the client includes the **Protocol Debugger** (official release builds, Debug builds, or builds configured with `-DMDR_CLIENT_DEBUGGER=ON`), you can replay a capture without connecting to headphones.
 
-## Capture a session
+Drag and drop a capture folder or packet `.bin` file onto the client's viewport to replay it immediately. This works at any time in both the desktop and web clients.
 
-When the device is disconnected with an error, you will be *prompted* to dump either the last packet or your entire session to a folder, regardless of the `--record` option.
+![Disconnect Error screenshot](../docs/images/sc-disconnect-error.png)
 
-You can manually trigger this by selecting **Trigger disconnect error** in the top-left drop-down menu.
+When the device is disconnected with an error, the **Device Disconnected** dialog lets you export either the latest
+packet (**Export latest**) or the session (**Export ZIP**). To capture on demand, exercise the features you're
+interested in, then select **Trigger disconnect error** in the top-left drop-down menu.
 
-Furthermore, the Client always includes the functionality to record a session. Run the client with the `--record` option:
+![Dropdown Menu screenshot](../docs/images/sc-dropdown-menu.png)
 
-```powershell
-.\SonyHeadphonesClient.exe --record capture-folder
-```
+You can also export from the **Protocol Debugger** window (same drop-down menu) at any time. The whole session is
+kept from the moment the device connects, so exports always include the connection handshake the replay tests start
+from. **Clear** in the debugger window discards it.
 
-**NOTE:** Existing captures within the same folder are always overwritten.
+![Protocol Debugger screenshot](../docs/images/sc-protocol-debugger.png)
 
-## Replay Test Usage
+## Sanitizing Personal Data
 
-```sh
-mdr_replay_tests <packet-directory>
-```
+The debugger **automatically removes sensitive personal data when exporting**, both for individual
+packets and session ZIPs. The following are replaced with placeholders:
 
-The `mdr_replay_tests`, once built, replays the entire TX-RX packet history from the specified directory, and returns non-zero codes should any errors occur.
+- Bluetooth MAC addresses, including the headphones' own address.
+- Paired-device names.
+- Now-playing text, including track, album, artist, genre and player names.
 
-Within the source tree, each immediate subdirectory of `tests/` is registered as a separate CTest test named after it. See existing tests for details.
+This can be opted out by exporting in the **Protocol Debugger** window, with the **Sanitize** option toggled OFF.
 
-## With The Protocol Debugger
+![Sanitize option screenshot](../docs/images/sc-protocol-debugger-sanitize.png)
 
-When the client includes the protocol debugger (a Debug build, or a build configured with `-DMDR_CLIENT_DEBUGGER=ON`), you can replay a capture without connecting to headphones.
+## Replay Tests and CI
 
-```powershell
-.\SonyHeadphonesClient.exe --replay <capture-folder/packet-bin-file>
-```
+The `mdr_replay_tests` CMake target is automatically run, for all the packets contributed to the repository in [`tests/`](../tests/) folder, in the CI.
 
-Also, at any time, you can drag-and-drop the folder/bin file to the Client's viewport to replay the captures immediately. This works for both the Desktop and the Web client.
+This simulates full device connection sessions while validating the protocol implementation, feature handling and more with every commit to avoid regressions.
 
-## Scrub personal data
+The utility takes a folder. So if you're exporting it from the **Protocol Debugger** window, where it's zipped, unzip it first.
 
-A capture carries more than the protocol exchange. `PERI_*_PARAM` holds the
-paired device list - the names and addresses of every phone, laptop and car kit
-the headphones know about - and `PLAY_*_PARAM` holds whatever was playing.
-
-```sh
-tooling/scrub-capture.py --dry-run <capture-folder>   # report what would change
-tooling/scrub-capture.py <capture-folder>             # rewrite in place
-```
-
-Placeholders are the same length as what they replace, so every length prefix
-and each frame's size field still hold and only the checksum changes. The
-address the device reports for itself is kept, since it identifies the captured
-hardware; pass `--scrub-device-address` to drop that too.
-
-Check the result before committing:
-
-```sh
-cat <capture-folder>/*.bin | strings -n 4
+```bash
+mdr_replay_tests <capture-folder>
 ```
 
 ## Submitting the data
@@ -72,6 +54,5 @@ cat <capture-folder>/*.bin | strings -n 4
 - You can find the FW version to your device under the **About** tab
 - Testing locally is encouraged though not necessary, as successful application runs imply validated packets.
 - To validate captures locally, build the aggregate `mdr_tests` target and run
-  `mdr_replay_tests <packet-directory>`.
-
-- Commit and make your PR. Do note that only `rx` packets would be uploaded for validation.
+  `mdr_replay_tests <packet-directory>`. Or you can push and have the CI check it for you.
+- Commit and make your PR.

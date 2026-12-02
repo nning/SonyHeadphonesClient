@@ -1,12 +1,15 @@
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <chrono>
 #include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 #include <span>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -20,12 +23,13 @@
 #include <mdr/Protocol.hpp>
 #include "Fonts/PlexSansIcon.h"
 #include "MaterialYouTheme.hpp"
-#include "Recorder.hpp"
 #include "Platform/Platform.hpp"
 #include "I18N/Strings.hpp"
 
 static AppLocale gAppLocale = AppLocale::DEFAULT;
 static bool gPlatformFontLoaded = false;
+static ImFont* gEmbeddedFont = nullptr;
+static bool gDefaultFontFallbackPrepared = false;
 static bool gWantAnimate = false;
 static bool gWantRedraw = false;
 static char* gFontFallbackData = nullptr;
@@ -54,11 +58,11 @@ void clientSetAppLocale(AppLocale locale)
 
 static mdr::String ImTextLabel(i18n::TextId id, const char* icon = "")
 {
-    return mdr::Format("{}{}{}###{}", icon, *icon ? " " : "",
-                       i18n::Translate(id, clientGetAppLocale()), i18n::Index(id));
+    return mdr::Format("{}{}{}###{}", icon, *icon ? " " : "", i18n::Translate(id, clientGetAppLocale()),
+                       i18n::Index(id));
 }
 
-#define TrLable(id, ...) (ImTextLabel(id __VA_OPT__(,) __VA_ARGS__).c_str())
+#define TrLable(id, ...) (ImTextLabel(id __VA_OPT__(, ) __VA_ARGS__).c_str())
 
 #ifdef MDR_CLIENT_DEBUGGER
 #include "Debugger.hpp"
@@ -354,6 +358,29 @@ const char* FormatAssignableAction(MDRAssignableAction action)
     }
 }
 
+const char* FormatVoiceAssistant(MDRVoiceAssistant assistant)
+{
+    switch (assistant)
+    {
+    case MDR_VOICE_ASSISTANT_NONE:
+        return Tr(i18n::TextId::DoNotUse);
+    case MDR_VOICE_ASSISTANT_VOICE_RECOGNITION:
+        return Tr(i18n::TextId::VoiceAssistMobile);
+    case MDR_VOICE_ASSISTANT_GOOGLE_ASSISTANT:
+        return Tr(i18n::TextId::GoogleAssistant);
+    case MDR_VOICE_ASSISTANT_AMAZON_ALEXA:
+        return Tr(i18n::TextId::AmazonAlexa);
+    case MDR_VOICE_ASSISTANT_TENCENT_XIAOWEI:
+        return Tr(i18n::TextId::TencentXiaowei);
+    case MDR_VOICE_ASSISTANT_SONY_VOICE_CONTROL:
+        return Tr(i18n::TextId::VoiceControl);
+    case MDR_VOICE_ASSISTANT_OTHER_DEVICE:
+        return Tr(i18n::TextId::VoiceAssistantOtherDevice);
+    default:
+        return Tr(i18n::TextId::Unknown);
+    }
+}
+
 const char* FormatNoiseButtonMode(MDRNoiseButtonMode function)
 {
     switch (function)
@@ -432,37 +459,41 @@ uint8_t GetModelColor()
 {
     MDRModel identity{};
     return gDevice && mdrHeadphonesGetModel(gDevice, &identity) == MDR_RESULT_OK
-        ? static_cast<uint8_t>(identity.model_color) : 0;
+        ? static_cast<uint8_t>(identity.model_color)
+        : 0;
+}
+
+template <typename T, typename Query>
+mdr::Vector<T> GetList(Query&& query)
+{
+    if (!gDevice)
+        return {};
+    uint32_t count = 0;
+    if (query(static_cast<T*>(nullptr), &count) != MDR_RESULT_OK || count == 0)
+        return {};
+    mdr::Vector<T> values(count);
+    if (query(values.data(), &count) != MDR_RESULT_OK)
+        return {};
+    values.resize(count);
+    return values;
 }
 
 mdr::Vector<MDRBattery> GetBatteries()
 {
-    mdr::Vector<MDRBattery> values(4);
-    uint32_t count = static_cast<uint32_t>(values.size());
-    if (!gDevice || mdrHeadphonesGetBatteries(gDevice, values.data(), &count) != MDR_RESULT_OK)
-        return {};
-    values.resize(count);
-    return values;
+    return GetList<MDRBattery>([](MDRBattery* out, uint32_t* count)
+                               { return mdrHeadphonesGetBatteries(gDevice, out, count); });
 }
 
 mdr::Vector<MDRPairedDevice> GetPairedDevices()
 {
-    mdr::Vector<MDRPairedDevice> values(16);
-    uint32_t count = static_cast<uint32_t>(values.size());
-    if (!gDevice || mdrHeadphonesGetPairedDevices(gDevice, values.data(), &count) != MDR_RESULT_OK)
-        return {};
-    values.resize(count);
-    return values;
+    return GetList<MDRPairedDevice>([](MDRPairedDevice* out, uint32_t* count)
+                                    { return mdrHeadphonesGetPairedDevices(gDevice, out, count); });
 }
 
 mdr::Vector<MDRGeneralSettingInfo> GetGeneralSettingInfos()
 {
-    mdr::Vector<MDRGeneralSettingInfo> values(4);
-    uint32_t count = static_cast<uint32_t>(values.size());
-    if (!gDevice || mdrHeadphonesGetGeneralSettingInfo(gDevice, values.data(), &count) != MDR_RESULT_OK)
-        return {};
-    values.resize(count);
-    return values;
+    return GetList<MDRGeneralSettingInfo>([](MDRGeneralSettingInfo* out, uint32_t* count)
+                                          { return mdrHeadphonesGetGeneralSettingInfo(gDevice, out, count); });
 }
 
 mdr::Vector<std::pair<MDRGeneralSettingInfo, MDRGeneralSetting>>
@@ -482,32 +513,59 @@ GetGeneralSettings(MDRPropertyType type, const mdr::Vector<MDRGeneralSettingInfo
 
 mdr::Vector<MDRAssignableControl> GetAssignableControls(MDRPropertyType type)
 {
-    mdr::Vector<MDRAssignableControl> values(2); // Custom only, or Left+Right
-    uint32_t count = static_cast<uint32_t>(values.size());
-    if (!gDevice || mdrHeadphonesGetAssignableControls(gDevice, type, values.data(), &count) != MDR_RESULT_OK)
-        return {};
-    values.resize(count);
-    return values;
+    return GetList<MDRAssignableControl>([type](MDRAssignableControl* out, uint32_t* count)
+                                         { return mdrHeadphonesGetAssignableControls(gDevice, type, out, count); });
 }
 
 mdr::Vector<MDRAssignableAction> GetAssignableControlActions(MDRAssignableActionKeyLocation key)
 {
-    mdr::Vector<MDRAssignableAction> values(7); // Number of MDRAssignableAction enum values
-    uint32_t count = static_cast<uint32_t>(values.size());
-    if (!gDevice || mdrHeadphonesGetAssignableControlActions(gDevice, key, values.data(), &count) != MDR_RESULT_OK)
-        return {};
-    values.resize(count);
-    return values;
+    return GetList<MDRAssignableAction>([key](MDRAssignableAction* out, uint32_t* count)
+                                        { return mdrHeadphonesGetAssignableControlActions(gDevice, key, out, count); });
+}
+
+mdr::Vector<MDRVoiceAssistantOption> GetVoiceAssistantOptions()
+{
+    return GetList<MDRVoiceAssistantOption>([](MDRVoiceAssistantOption* out, uint32_t* count)
+                                            { return mdrHeadphonesGetVoiceAssistantOptions(gDevice, out, count); });
 }
 
 mdr::Vector<int32_t> GetEqualizerBands(MDRPropertyType type)
 {
-    mdr::Vector<int32_t> values(16);
-    uint32_t count = static_cast<uint32_t>(values.size());
-    if (!gDevice || mdrHeadphonesGetEqualizerBands(gDevice, type, values.data(), &count) != MDR_RESULT_OK)
-        return {};
-    values.resize(count);
-    return values;
+    return GetList<int32_t>([type](int32_t* out, uint32_t* count)
+                            { return mdrHeadphonesGetEqualizerBands(gDevice, type, out, count); });
+}
+
+/* Device limits; see MDRValue in mdr-c/Headphones.h. */
+std::optional<int32_t> GetValue(MDRValue value, uint32_t index = 0)
+{
+    int32_t out = 0;
+    if (!gDevice || mdrHeadphonesGetValue(gDevice, value, index, &out) != MDR_RESULT_OK)
+        return std::nullopt;
+    return out;
+}
+
+struct ValueRange
+{
+    int min, max, step;
+};
+
+// Returns nullopt when the range is invalid
+std::optional<ValueRange> GetRange(MDRValue minKey, MDRValue maxKey, MDRValue stepKey, uint32_t index = 0)
+{
+    const auto lo = GetValue(minKey, index), hi = GetValue(maxKey, index), step = GetValue(stepKey, index);
+    if (!lo || !hi || !step || *lo > *hi || *step <= 0 || (static_cast<int64_t>(*hi) - *lo) / *step > INT_MAX)
+        return std::nullopt;
+    return ValueRange{*lo, *hi, *step};
+}
+
+mdr::Vector<uint32_t> GetAutoPowerOffOptions()
+{
+    mdr::Vector<uint32_t> options;
+    const int32_t count = GetValue(MDR_VALUE_AUTO_POWER_OFF_OPTION_COUNT).value_or(0);
+    for (int32_t i = 0; i < count; ++i)
+        if (const auto minutes = GetValue(MDR_VALUE_AUTO_POWER_OFF_OPTION, static_cast<uint32_t>(i)))
+            options.push_back(static_cast<uint32_t>(*minutes));
+    return options;
 }
 
 mdr::Vector<std::pair<MDREqualizerPreset, mdr::String>> GetEqualizerPresets()
@@ -545,7 +603,10 @@ static mdr::String gAlertMessage;
 static bool gPauseMediaOnRemove = false;
 static ClientMediaPause* gMediaPause = nullptr;
 
-void clientSetPauseMediaOnRemove(bool enabled) { gPauseMediaOnRemove = enabled; }
+void clientSetPauseMediaOnRemove(bool enabled)
+{
+    gPauseMediaOnRemove = enabled;
+}
 
 // True when the headphones' auto pause will go somewhere other than this computer: another
 // device, not one of our own adapters, is connected alongside us.
@@ -679,6 +740,19 @@ bool ImHeadingTreeNode(const char* label, ImGuiTreeNodeFlags flags = ImGuiTreeNo
     return ImGui::TreeNodeEx(label, flags);
 }
 
+void ImHelpText(const char* text)
+{
+    ImStylesRAII scope;
+    scope.PushFont(IM_FONTSIZE_CAPTION);
+    scope.PushCol(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::TextUnformatted(Tr(i18n::TextId::HelpMarker));
+    ImGui::SameLine();
+    // Keep wrapped lines aligned with the text rather than the marker.
+    ImGui::BeginGroup();
+    ImGui::TextWrapped("%s", text);
+    ImGui::EndGroup();
+}
+
 constexpr ImGuiWindowFlags kImWindowFlagsTopMost =
     ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar;
 
@@ -716,7 +790,7 @@ void ImScrollWhenDraggingAnywhere(const ImVec2& delta, ImGuiMouseButton mouse_bu
     g.HoveredIdAllowOverlap = true;
     ImScrollWhenDraggingOnVoid(delta, mouse_button);
     g.HoveredIdAllowOverlap = backup_hovered_id_allow_overlap; // As we know ScrollWhenDraggingOnVoid() doesn't changed
-                                                               // HoveredId we can unconditionally restore.
+    // HoveredId we can unconditionally restore.
 }
 // --
 
@@ -752,12 +826,12 @@ void ImTextCentered(const char* text, float fontSize = 0.0f)
         while (visibleEnd > line && (ImCharIsBlankA(visibleEnd[-1]) || visibleEnd[-1] == '\r'))
             --visibleEnd;
         const float textWidth = ImGui::CalcTextSize(line, visibleEnd).x;
-        ImGui::SetCursorPos({start.x + std::max(0.0f, (width - textWidth) * 0.5f),
-                             start.y + lineIndex * lineHeight});
+        ImGui::SetCursorPos({start.x + std::max(0.0f, (width - textWidth) * 0.5f), start.y + lineIndex * lineHeight});
         ImGui::TextUnformatted(line, visibleEnd);
         ++lineIndex;
         line = ImTextCalcWordWrapNextLineStart(lineEnd, textEnd);
-    } while (line < textEnd);
+    }
+    while (line < textEnd);
     ImGui::PopTextWrapPos();
     ImGui::EndGroup();
 }
@@ -889,7 +963,10 @@ void ImSetNextWindowCentered()
 }
 
 // Outer size of a bordered text badge: the text plus FramePadding / 2 on every side.
-ImVec2 ImBadgeSize(const char* text) { return ImGui::CalcTextSize(text) + ImGui::GetStyle().FramePadding; }
+ImVec2 ImBadgeSize(const char* text)
+{
+    return ImGui::CalcTextSize(text) + ImGui::GetStyle().FramePadding;
+}
 
 bool ImBadge(const char* text, ImVec2 pos, ImU32 borderColor, ImU32 textColor, float rounding = 0.0f,
              float thickness = 1.0f, bool* hovered = nullptr, const char* id = nullptr)
@@ -927,21 +1004,58 @@ bool ImComboBoxItems(const char* label, std::span<const T, Extent> items, T& sel
     return changed;
 }
 
+// 400 -> "400", 1000 -> "1k", 2500 -> "2.5k", 16000 -> "16k"
+mdr::String FormatFrequency(int32_t hz)
+{
+    if (hz < 1000)
+        return mdr::Format("{}", hz);
+    if (hz % 1000 == 0)
+        return mdr::Format("{}k", hz / 1000);
+    return mdr::Format("{:.1f}k", hz / 1000.0);
+}
+
+bool ImSliderIntRange(const char* label, int* value, const ValueRange& range, ImVec2 size = {})
+{
+    const bool vertical = size.y > 0;
+    if (range.step == 1)
+        return vertical ? ImGui::VSliderInt(label, size, value, range.min, range.max)
+                        : ImGui::SliderInt(label, value, range.min, range.max);
+
+    const int last = static_cast<int>((static_cast<int64_t>(range.max) - range.min) / range.step);
+    int index = static_cast<int>(std::clamp<int64_t>(
+        (static_cast<int64_t>(std::clamp(*value, range.min, range.max)) - range.min + range.step / 2) / range.step, 0,
+        last));
+    const float width = vertical ? size.x : ImGui::CalcItemWidth();
+    const bool changed = vertical ? ImGui::VSliderInt(label, size, &index, 0, last, "", ImGuiSliderFlags_NoInput)
+                                  : ImGui::SliderInt(label, &index, 0, last, "", ImGuiSliderFlags_NoInput);
+    if (changed)
+        *value = static_cast<int>(static_cast<int64_t>(range.min) + static_cast<int64_t>(index) * range.step);
+    if (ImGui::IsItemVisible())
+    {
+        const ImVec2 min = ImGui::GetItemRectMin(), max = {min.x + width, ImGui::GetItemRectMax().y};
+        const mdr::String text = mdr::Format("{}", *value);
+        ImGui::RenderTextClipped(min + ImGui::GetStyle().FramePadding, max - ImGui::GetStyle().FramePadding,
+                                 text.c_str(), nullptr, nullptr, {0.5f, vertical ? 0.0f : 0.5f});
+    }
+    return changed;
+}
+
 bool Iequalizer(std::span<int32_t> bands)
 {
-    constexpr const char* kBand5[] = {"400", "1k", "2.5k", "6.3k", "16k"};
-    constexpr const char* kBand10[] = {"31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"};
-    const char* const* kBands = nullptr;
-    int numBands = static_cast<int>(bands.size());
-    int mn = 0, mx = 0;
-    if (numBands == 10)
-        kBands = kBand10, mn = -6, mx = 6;
-    if (numBands == 5)
-        kBands = kBand5, mn = -10, mx = 10;
-    if (!kBands)
+    const int numBands = static_cast<int>(bands.size());
+    const auto range = GetRange(MDR_VALUE_EQUALIZER_BAND_MIN, MDR_VALUE_EQUALIZER_BAND_MAX,
+                                MDR_VALUE_EQUALIZER_BAND_STEP, static_cast<uint32_t>(numBands));
+    if (numBands == 0 || !range)
     {
         ImGui::TextUnformatted(mdr::Format(fmt::runtime(Tr(i18n::TextId::EqUnavailable)), numBands).c_str());
         return false;
+    }
+    // Unknown frequencies fall back to the band number.
+    mdr::Vector<mdr::String> labels;
+    for (int i = 0; i < numBands; ++i)
+    {
+        const auto frequency = GetValue(MDR_VALUE_EQUALIZER_BAND_FREQUENCY, static_cast<uint32_t>(i));
+        labels.push_back(frequency ? FormatFrequency(*frequency) : mdr::Format("#{}", i + 1));
     }
     bool changed = false;
     auto& style = ImGui::GetStyle();
@@ -949,27 +1063,25 @@ bool Iequalizer(std::span<int32_t> bands)
     auto [offset, region, draw] = ImWindowDrawOffsetRegionList();
     float bandWidth = region.x / numBands - padding;
     float bandHeight = std::max(region.y, 160.0f);
-    if (numBands == 5)
-        ImHeading(Tr(i18n::TextId::EqFiveBand), IM_FONTSIZE_SUBHEADING);
-    if (numBands == 10)
-        ImHeading(Tr(i18n::TextId::EqTenBand), IM_FONTSIZE_SUBHEADING);
+    ImHeading(mdr::Format(fmt::runtime(Tr(i18n::TextId::EqBandCount)), numBands).c_str(), IM_FONTSIZE_SUBHEADING);
     for (int i = 0; i < numBands; ++i)
     {
         ImGui::BeginGroup();
         ImGui::PushID(i);
         int value = static_cast<int>(bands[i]);
-        if (ImGui::VSliderInt("##v", ImVec2{bandWidth, bandHeight}, &value, mn, mx))
+        if (ImSliderIntRange("##v", &value, *range, ImVec2{bandWidth, bandHeight}))
         {
             bands[i] = static_cast<int32_t>(value);
             changed = true;
         }
         ImGui::PopID();
 
-        float textWidth = ImGui::CalcTextSize(kBands[i]).x;
+        const char* label = labels[i].c_str();
+        float textWidth = ImGui::CalcTextSize(label).x;
         float textOffset = (bandWidth - textWidth) * 0.5f;
         if (textOffset > 0.0f)
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + textOffset);
-        ImGui::TextUnformatted(kBands[i]);
+        ImGui::TextUnformatted(label);
 
         ImGui::EndGroup();
         if (i != numBands - 1)
@@ -1031,7 +1143,8 @@ void RefreshDeviceList()
         mdrConnectionFreeDevicesList(conn, &gDiscoveryDevices);
     gDiscoveryDevices = nullptr;
     gDiscoveryDeviceCount = 0;
-    gDiscoveryPending = mdrConnectionGetDevicesList(conn, &gDiscoveryDevices, &gDiscoveryDeviceCount) == MDR_RESULT_INPROGRESS;
+    gDiscoveryPending =
+        mdrConnectionGetDevicesList(conn, &gDiscoveryDevices, &gDiscoveryDeviceCount) == MDR_RESULT_INPROGRESS;
 }
 
 void UpdateDeviceDiscovery()
@@ -1059,7 +1172,8 @@ const char* ConnectionAttemptName()
     if (connectionAttempt.ble)
         return Tr(i18n::TextId::BleName);
     if (connectionAttempt.serviceCount == 1)
-        return std::strcmp(connectionAttempt.services[0], MDR_SERVICE_UUID_V1) == 0 ? Tr(i18n::TextId::ProtocolV1) : Tr(i18n::TextId::ProtocolV2);
+        return std::strcmp(connectionAttempt.services[0], MDR_SERVICE_UUID_V1) == 0 ? Tr(i18n::TextId::ProtocolV1)
+                                                                                    : Tr(i18n::TextId::ProtocolV2);
     return connectionAttempt.serviceIndex == 0 ? Tr(i18n::TextId::ProtocolV2) : Tr(i18n::TextId::ProtocolV1);
 }
 
@@ -1142,10 +1256,11 @@ void DrawDeviceDiscovery()
         MDRDeviceInfo*& pDeviceInfo = gDiscoveryDevices;
         int& nDeviceInfo = gDiscoveryDeviceCount;
         ImTextCenteredFit(Tr(i18n::TextId::AppName), ImGui::GetContentRegionAvail().x * 0.05f);
-        ImTextCentered(mdr::Format(fmt::runtime(Tr(i18n::TextId::VersionInfo)), CLIENT_VERSION,
-                                   MDR_GIT_BRANCH_NAME, MDR_GIT_COMMIT_HASH, SDL_GetPlatform(),
-                                   clientPlatformGetProcessorArchitecture(), clientGetAppLocale())
-                           .c_str(), IM_FONTSIZE_CAPTION);
+        ImTextCentered(mdr::Format(fmt::runtime(Tr(i18n::TextId::VersionInfo)), CLIENT_VERSION, MDR_GIT_BRANCH_NAME,
+                                   MDR_GIT_COMMIT_HASH, SDL_GetPlatform(), clientPlatformGetProcessorArchitecture(),
+                                   clientGetAppLocale())
+                           .c_str(),
+                       IM_FONTSIZE_CAPTION);
         bool& usingBLE = gUsingBLE;
         bool& needSwitchClientPlatform = gBackendSwitchPending;
         static DEVICE_TYPE deviceType = DEVICE_TYPE_AUTO;
@@ -1178,7 +1293,8 @@ void DrawDeviceDiscovery()
             const std::array labels{ImTextLabel(i18n::TextId::Auto, PSI_PLUS_SIGN),
                                     ImTextLabel(i18n::TextId::ProtocolV2, PSI_FAST_FORWARD),
                                     ImTextLabel(i18n::TextId::ProtocolV1, PSI_FORWARD)};
-            const std::array tooltips{Tr(i18n::TextId::ProtocolAutoHelp), Tr(i18n::TextId::ProtocolV2Help), Tr(i18n::TextId::ProtocolV1Help)};
+            const std::array tooltips{Tr(i18n::TextId::ProtocolAutoHelp), Tr(i18n::TextId::ProtocolV2Help),
+                                      Tr(i18n::TextId::ProtocolV1Help)};
             for (int i = 0; i < static_cast<int>(labels.size()); ++i)
             {
                 ImStylesRAII buttonStyles;
@@ -1232,7 +1348,8 @@ void DrawDeviceDiscovery()
         if (gConnectionInitResult != MDR_RESULT_OK && gConnectionInitResult != MDR_RESULT_INPROGRESS)
         {
             ImTextCentered(mdr::Format(PSI_EXCLAMATION_SIGN " {}",
-                                       mdr::Format(fmt::runtime(Tr(i18n::TextId::ConnectionInitFailed)), mdrResultString(gConnectionInitResult)))
+                                       mdr::Format(fmt::runtime(Tr(i18n::TextId::ConnectionInitFailed)),
+                                                   mdrResultString(gConnectionInitResult)))
                                .c_str());
         }
         DrawDeviceList();
@@ -1331,32 +1448,34 @@ void UpdateDeviceConnecting()
     switch (pollResult)
     {
     case MDR_RESULT_OK:
+    {
         connState = CONN_STATE_CONNECTED;
         connectionAttempt.lastError.clear();
         CloseDevice();
-        if (mdrHeadphonesCreate(MDR_ABI_VERSION, conn, ConnectionProtocolVersion(), &gDevice) != MDR_RESULT_OK)
+        const MDRProtocolVersion protocolVersion = ConnectionProtocolVersion();
+        if (mdrHeadphonesCreate(MDR_ABI_VERSION, conn, protocolVersion, &gDevice) != MDR_RESULT_OK)
         {
             DisconnectWithModal();
             return;
         }
         mdrDebugSetPacketCallback(
             gDevice,
-            [](void*, MDRPacketDirection direction, uint64_t packetId, const unsigned char* frame, int frameSize)
+            [](void*, [[maybe_unused]] MDRPacketDirection direction, [[maybe_unused]] uint64_t packetId,
+               [[maybe_unused]] const unsigned char* frame, [[maybe_unused]] int frameSize)
             {
                 gWantRedraw = true;
-                clientPayloadRecorderObserve(direction, packetId, frame, frameSize);
 #ifdef MDR_CLIENT_DEBUGGER
                 clientDebuggerObservePacket(direction, packetId, frame, frameSize);
 #endif
             },
-            nullptr
-        );
+            nullptr);
 #ifdef MDR_CLIENT_DEBUGGER
-        clientDebuggerAttach(gDevice);
+        clientDebuggerAttach(gDevice, protocolVersion);
 #endif
         if (mdrHeadphonesRequestInit(gDevice, MDR_HEADPHONES_INIT_DEFAULT) != MDR_RESULT_OK)
             DisconnectWithModal();
         break;
+    }
     case MDR_RESULT_ERROR_TIMEOUT:
     case MDR_RESULT_INPROGRESS:
         break;
@@ -1379,7 +1498,8 @@ void DrawDeviceConnecting()
     {
         ImGui::NewLine();
         ImTextCentered(Tr(i18n::TextId::Connecting), IM_FONTSIZE_TITLE);
-        ImTextCentered(mdr::Format(fmt::runtime(Tr(i18n::TextId::DeviceType)), ConnectionAttemptName()).c_str(), IM_FONTSIZE_CAPTION);
+        ImTextCentered(mdr::Format(fmt::runtime(Tr(i18n::TextId::DeviceType)), ConnectionAttemptName()).c_str(),
+                       IM_FONTSIZE_CAPTION);
         ImGui::Dummy({0, 16.0f});
         ImSpinner(1400.0f, ImGui::GetContentRegionAvail().x - ImGui::GetStyle().WindowPadding.x * 2.0f,
                   MaterialYouTheme::ArgbToImU32(MaterialYouTheme::FixedSurfaceColors::onSurface),
@@ -1405,7 +1525,8 @@ void DrawDeviceControlsHeader()
     MDRModel model{};
     const bool modelAvailable = mdrHeadphonesGetModel(gDevice, &model) == MDR_RESULT_OK;
     MDREqualizer equalizer{};
-    const bool equalizerAvailable = mdrHeadphonesGetEqualizer(gDevice, MDR_PROPERTY_CURRENT, &equalizer) == MDR_RESULT_OK;
+    const bool equalizerAvailable =
+        mdrHeadphonesGetEqualizer(gDevice, MDR_PROPERTY_CURRENT, &equalizer) == MDR_RESULT_OK;
     const auto batteries = GetBatteries();
     MDRWearingStatus wearingStatus{};
     const bool wearingStatusAvailable = FeatureAvailable(MDR_FEATURE_WEARING_STATUS) &&
@@ -1526,8 +1647,6 @@ void DrawDeviceControlsHeader()
             {
                 for (const MDRBattery& battery : batteries)
                 {
-                    if (!battery.present || !battery.update_threshold_percent)
-                        continue;
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex(0);
                     const char* label = battery.part == MDR_BATTERY_LEFT ? Tr(i18n::TextId::BatteryLeft)
@@ -1541,7 +1660,8 @@ void DrawDeviceControlsHeader()
                 ImGui::EndTable();
             }
             if (wearingStatusAvailable)
-                ImGui::TextUnformatted(mdr::Format(fmt::runtime(Tr(i18n::TextId::Wearing)), FormatWearingStatus(wearingStatus)).c_str());
+                ImGui::TextUnformatted(
+                    mdr::Format(fmt::runtime(Tr(i18n::TextId::Wearing)), FormatWearingStatus(wearingStatus)).c_str());
         }
         ImGui::TableSetColumnIndex(1);
         /* Now Playing */
@@ -1553,21 +1673,21 @@ void DrawDeviceControlsHeader()
             }
             if (ImGui::BeginTable("##NowPlaying", 2, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_BordersInnerH))
             {
-                ImGui::TableNextRow();
-                ImGui::TableSetColumnIndex(0);
-                ImGui::TextUnformatted(Tr(i18n::TextId::Title));
-                ImGui::TableSetColumnIndex(1);
-                ImGui::Text("%s", GetText(MDR_TEXT_TRACK_TITLE).c_str());
-                ImGui::TableNextRow();
-                ImGui::TableSetColumnIndex(0);
-                ImGui::TextUnformatted(Tr(i18n::TextId::Album));
-                ImGui::TableSetColumnIndex(1);
-                ImGui::Text("%s", GetText(MDR_TEXT_TRACK_ALBUM).c_str());
-                ImGui::TableNextRow();
-                ImGui::TableSetColumnIndex(0);
-                ImGui::TextUnformatted(Tr(i18n::TextId::Artist));
-                ImGui::TableSetColumnIndex(1);
-                ImGui::Text("%s", GetText(MDR_TEXT_TRACK_ARTIST).c_str());
+                const auto drawMetadataRow = [](i18n::TextId label, MDRText text)
+                {
+                    const auto value = GetText(text);
+                    if (value.empty())
+                        return;
+                    ImGui::TableNextRow();
+                    ImGui::TableSetColumnIndex(0);
+                    ImGui::TextUnformatted(Tr(label));
+                    ImGui::TableSetColumnIndex(1);
+                    ImGui::TextUnformatted(value.c_str());
+                };
+                drawMetadataRow(i18n::TextId::Title, MDR_TEXT_TRACK_TITLE);
+                drawMetadataRow(i18n::TextId::Album, MDR_TEXT_TRACK_ALBUM);
+                drawMetadataRow(i18n::TextId::Artist, MDR_TEXT_TRACK_ARTIST);
+                drawMetadataRow(i18n::TextId::Genre, MDR_TEXT_TRACK_GENRE);
                 ImGui::EndTable();
             }
         }
@@ -1579,11 +1699,15 @@ void DrawDeviceControlsPlayback()
 {
     MDRPlayback playback{};
     mdrHeadphonesGetPlayback(gDevice, MDR_PROPERTY_DESIRED, &playback);
-    ImHeading(Tr(i18n::TextId::Volume));
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-    int volume = static_cast<int>(playback.volume);
-    if (ImGui::SliderInt("##Volume", &volume, 0, 30))
-        mdrHeadphonesSetPlaybackVolume(gDevice, static_cast<uint32_t>(volume));
+    if (const auto range =
+            GetRange(MDR_VALUE_PLAYBACK_VOLUME_MIN, MDR_VALUE_PLAYBACK_VOLUME_MAX, MDR_VALUE_PLAYBACK_VOLUME_STEP))
+    {
+        ImHeading(Tr(i18n::TextId::Volume));
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+        int volume = static_cast<int>(playback.volume);
+        if (ImSliderIntRange("##Volume", &volume, *range))
+            mdrHeadphonesSetPlaybackVolume(gDevice, static_cast<uint32_t>(volume));
+    }
     ImHeading(Tr(i18n::TextId::Controls));
     if (ImModalButton(TrLable(i18n::TextId::Previous, PSI_STEP_BACKWARD), 0, 3))
     {
@@ -1622,11 +1746,14 @@ void DrawDeviceControlsSound()
     MDRNoiseControl noise{};
     const bool noiseAvailable = mdrHeadphonesGetNoiseControl(gDevice, MDR_PROPERTY_DESIRED, &noise) == MDR_RESULT_OK;
     MDRSpeakToChat speakToChat{};
-    const bool speakToChatAvailable = mdrHeadphonesGetSpeakToChat(gDevice, MDR_PROPERTY_DESIRED, &speakToChat) == MDR_RESULT_OK;
+    const bool speakToChatAvailable =
+        mdrHeadphonesGetSpeakToChat(gDevice, MDR_PROPERTY_DESIRED, &speakToChat) == MDR_RESULT_OK;
     MDRListening listening{};
-    const bool listeningAvailable = mdrHeadphonesGetListening(gDevice, MDR_PROPERTY_DESIRED, &listening) == MDR_RESULT_OK;
+    const bool listeningAvailable =
+        mdrHeadphonesGetListening(gDevice, MDR_PROPERTY_DESIRED, &listening) == MDR_RESULT_OK;
     MDREqualizer equalizer{};
-    const bool equalizerAvailable = mdrHeadphonesGetEqualizer(gDevice, MDR_PROPERTY_DESIRED, &equalizer) == MDR_RESULT_OK;
+    const bool equalizerAvailable =
+        mdrHeadphonesGetEqualizer(gDevice, MDR_PROPERTY_DESIRED, &equalizer) == MDR_RESULT_OK;
     auto equalizerBands = GetEqualizerBands(MDR_PROPERTY_DESIRED);
     const auto equalizerPresets = GetEqualizerPresets();
     const bool supportNC = FeatureAvailable(MDR_FEATURE_NOISE_CANCELLING);
@@ -1638,84 +1765,58 @@ void DrawDeviceControlsSound()
         if (ImHeadingTreeNode(TrLable(i18n::TextId::AmbientSound), ImGuiTreeNodeFlags_DefaultOpen))
         {
             bool changed = false;
-
-            MDRProtocolVersion protocolVersion = ConnectionProtocolVersion();
-            if (protocolVersion == MDR_PROTOCOL_V1)
-            {
-                bool ncAsmEnabled = noise.mode != MDR_NOISE_MODE_OFF;
-                if (ImGui::Checkbox(TrLable(i18n::TextId::Enabled), &ncAsmEnabled))
-                    noise.mode = ncAsmEnabled ? MDR_NOISE_MODE_V1_ON : MDR_NOISE_MODE_OFF, changed = true;
-
-                ImGui::BeginDisabled(!ncAsmEnabled);
-
-                // -1: Noise Cancelling
-                // 0: Wind Noise Reduction
-                // 1-20: Ambient Sound
-                bool sliderChanged;
-                int sliderLevel = noise.ambient_level == MDR_NOISE_AMBIENT_LEVEL_V1_NOISE_CANCELLING
-                    ? -1 : static_cast<int>(noise.ambient_level);
-                if (sliderLevel == -1)
-                    sliderChanged = ImGui::SliderInt("##AmbStrength", &sliderLevel, -1, 20, Tr(i18n::TextId::NoiseCancelling));
-                else if (sliderLevel == 0)
-                    sliderChanged = ImGui::SliderInt("##AmbStrength", &sliderLevel, -1, 20, Tr(i18n::TextId::WindNoiseReduction));
-                else
-                    sliderChanged = ImGui::SliderInt("##AmbStrength", &sliderLevel, -1, 20,
-                                                     mdr::Format(fmt::runtime(Tr(i18n::TextId::AmbientLevel)), sliderLevel).c_str());
-                if (sliderChanged)
-                {
-                    noise.ambient_level = sliderLevel == -1 ? MDR_NOISE_AMBIENT_LEVEL_V1_NOISE_CANCELLING
-                        : static_cast<uint32_t>(sliderLevel);
-                    changed = true;
-                }
-                noise.changing_asm_level = sliderChanged && ImGui::IsItemActive();
-                if (ImGui::IsItemDeactivatedAfterEdit())
-                    changed = true;
-
-                ImGui::BeginDisabled(sliderLevel < 1);
-                bool focusOnVoice = noise.focus_on_voice != MDR_FALSE;
-                if (ImGui::Checkbox(TrLable(i18n::TextId::VoicePassthrough), &focusOnVoice))
-                    noise.focus_on_voice = focusOnVoice ? MDR_TRUE : MDR_FALSE, changed = true;
-                ImGui::EndDisabled(); // sliderLevel < 1
-
-                ImGui::EndDisabled(); // !ncAsmEnabled
-            }
-            else if (protocolVersion == MDR_PROTOCOL_V2)
             {
                 if (supportNC)
                 {
-                    if (ImGui::RadioButton(TrLable(i18n::TextId::NoiseCancelling), noise.mode == MDR_NOISE_MODE_CANCELLING))
+                    if (ImGui::RadioButton(TrLable(i18n::TextId::NoiseCancelling),
+                                           noise.mode == MDR_NOISE_MODE_CANCELLING))
                     {
                         noise.mode = MDR_NOISE_MODE_CANCELLING;
                         changed = true;
                     }
                     ImGui::SameLine();
                 }
+                if (FeatureAvailable(MDR_FEATURE_WIND_NOISE_REDUCTION))
+                {
+                    if (ImGui::RadioButton(TrLable(i18n::TextId::WindNoiseReduction),
+                                           noise.mode == MDR_NOISE_MODE_WIND_NOISE_REDUCTION))
+                    {
+                        noise.mode = MDR_NOISE_MODE_WIND_NOISE_REDUCTION;
+                        changed = true;
+                    }
+                    ImGui::SameLine();
+                }
+                const auto ambientRange =
+                    GetRange(MDR_VALUE_AMBIENT_LEVEL_MIN, MDR_VALUE_AMBIENT_LEVEL_MAX, MDR_VALUE_AMBIENT_LEVEL_STEP);
                 if (supportASM)
                 {
                     if (ImGui::RadioButton(TrLable(i18n::TextId::AmbientSound), noise.mode == MDR_NOISE_MODE_AMBIENT))
                     {
                         noise.mode = MDR_NOISE_MODE_AMBIENT;
-                        if (noise.ambient_level == 0)
-                            noise.ambient_level = 20;
+                        // Outside ambient mode the device reports level 0, which isn't a valid ambient level.
+                        if (ambientRange && static_cast<int>(noise.ambient_level) < ambientRange->min)
+                            noise.ambient_level = static_cast<uint32_t>(ambientRange->max);
                         changed = true;
                     }
                     ImGui::SameLine();
                 }
                 if (ImGui::RadioButton(TrLable(i18n::TextId::Off), noise.mode == MDR_NOISE_MODE_OFF))
                     noise.mode = MDR_NOISE_MODE_OFF, changed = true;
-                ImHeading(Tr(i18n::TextId::AmbientStrength), IM_FONTSIZE_SUBHEADING);
-                ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
                 {
                     // Only works with AMB enabled
                     ImGui::BeginDisabled(noise.mode != MDR_NOISE_MODE_AMBIENT);
-                    bool ambientChanged = false;
-                    int ambientLevel = static_cast<int>(noise.ambient_level);
-                    if (ImGui::SliderInt("##AmbStrength", &ambientLevel, 1, 20))
-                        noise.ambient_level = static_cast<uint32_t>(ambientLevel),
-                        ambientChanged = changed = true;
-                    noise.changing_asm_level = ambientChanged && ImGui::IsItemActive();
-                    if (ImGui::IsItemDeactivatedAfterEdit())
-                        changed = true;
+                    if (ambientRange)
+                    {
+                        ImHeading(Tr(i18n::TextId::AmbientStrength), IM_FONTSIZE_SUBHEADING);
+                        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+                        bool ambientChanged = false;
+                        int ambientLevel = static_cast<int>(noise.ambient_level);
+                        if (ImSliderIntRange("##AmbStrength", &ambientLevel, *ambientRange))
+                            noise.ambient_level = static_cast<uint32_t>(ambientLevel), ambientChanged = changed = true;
+                        noise.changing_asm_level = ambientChanged && ImGui::IsItemActive();
+                        if (ImGui::IsItemDeactivatedAfterEdit())
+                            changed = true;
+                    }
                     if (supportAutoASM)
                     {
                         bool adaptive = noise.adaptive_ambient != MDR_FALSE;
@@ -1753,12 +1854,12 @@ void DrawDeviceControlsSound()
             ImGui::BeginDisabled(!enabled);
             constexpr MDRSpeechSensitivity kSensitivity[] = {MDR_SPEECH_SENSITIVITY_AUTO, MDR_SPEECH_SENSITIVITY_HIGH,
                                                              MDR_SPEECH_SENSITIVITY_LOW};
-            changed |= ImComboBoxItems(TrLable(i18n::TextId::Sensitivity), std::span{kSensitivity}, speakToChat.sensitivity,
-                                       FormatSpeechSensitivity);
+            changed |= ImComboBoxItems(TrLable(i18n::TextId::Sensitivity), std::span{kSensitivity},
+                                       speakToChat.sensitivity, FormatSpeechSensitivity);
             constexpr MDRSpeakTimeout kTimeout[] = {MDR_SPEAK_TIMEOUT_SHORT, MDR_SPEAK_TIMEOUT_MEDIUM,
                                                     MDR_SPEAK_TIMEOUT_LONG, MDR_SPEAK_TIMEOUT_MANUAL};
-            changed |=
-                ImComboBoxItems(TrLable(i18n::TextId::ModeDuration), std::span{kTimeout}, speakToChat.timeout, FormatSpeakTimeout);
+            changed |= ImComboBoxItems(TrLable(i18n::TextId::ModeDuration), std::span{kTimeout}, speakToChat.timeout,
+                                       FormatSpeakTimeout);
             ImGui::EndDisabled();
             if (changed && speakToChatAvailable)
                 mdrHeadphonesSetSpeakToChat(gDevice, &speakToChat);
@@ -1771,14 +1872,44 @@ void DrawDeviceControlsSound()
         if (ImHeadingTreeNode(TrLable(i18n::TextId::ListeningMode), ImGuiTreeNodeFlags_DefaultOpen))
         {
             bool changed = false;
-            if (ImGui::RadioButton(TrLable(i18n::TextId::Standard), listening.mode == MDR_LISTENING_STANDARD))
-                listening.mode = MDR_LISTENING_STANDARD, changed = true;
+            // Applying a mode the device refuses can crash it (#76); libmdr enforces availability.
+            // Display reported blockers only, with a generic message when the reason is unknown.
+            const auto ListeningRadio = [&](i18n::TextId label, MDRListeningMode mode)
+            {
+                MDRListeningStatus status{MDR_TRUE, MDR_LISTENING_BLOCKER_NONE};
+                mdrHeadphonesGetListeningStatus(gDevice, mode, &status);
+                ImGui::BeginDisabled(status.available == MDR_FALSE && listening.mode != mode);
+                if (ImGui::RadioButton(TrLable(label), listening.mode == mode) && listening.mode != mode)
+                    listening.mode = mode, changed = true;
+                ImGui::EndDisabled();
+                if (status.available != MDR_FALSE)
+                    return;
+                const MDRListeningBlocker blockers = status.blockers;
+
+                mdr::Vector<i18n::TextId> reasons;
+                if (blockers & MDR_LISTENING_BLOCKER_CALL)
+                    reasons.push_back(i18n::TextId::ListeningBlockedCall);
+                if (blockers & MDR_LISTENING_BLOCKER_LE_AUDIO)
+                    reasons.push_back(i18n::TextId::ListeningBlockedLeAudio);
+                if (blockers & MDR_LISTENING_BLOCKER_VOICE_ASSISTANT)
+                    reasons.push_back(i18n::TextId::ListeningBlockedVoiceAssistant);
+                if (blockers & MDR_LISTENING_BLOCKER_LISTENING_MODE)
+                    reasons.push_back(i18n::TextId::ListeningEqUnavailable);
+                if (reasons.empty() || (blockers & MDR_LISTENING_BLOCKER_OTHER))
+                    reasons.push_back(i18n::TextId::CurrentlyUnavailable);
+
+                ImStylesRAII scope;
+                scope.PushFont(IM_FONTSIZE_CAPTION);
+                ImGui::Indent();
+                for (const i18n::TextId reason : reasons)
+                    ImGui::TextWrapped(PSI_INFO_SIGN_ALT " %s", Tr(reason));
+                ImGui::Unindent();
+            };
+            ListeningRadio(i18n::TextId::Standard, MDR_LISTENING_STANDARD);
 
             const bool haveBackgroundMusic = FeatureAvailable(MDR_FEATURE_LISTENING_BACKGROUND_MUSIC);
-            if (haveBackgroundMusic &&
-                ImGui::RadioButton(TrLable(i18n::TextId::AmbientBackgroundMusic),
-                                   listening.mode == MDR_LISTENING_BACKGROUND_MUSIC))
-                listening.mode = MDR_LISTENING_BACKGROUND_MUSIC, changed = true;
+            if (haveBackgroundMusic)
+                ListeningRadio(i18n::TextId::AmbientBackgroundMusic, MDR_LISTENING_BACKGROUND_MUSIC);
 
             if (haveBackgroundMusic)
             {
@@ -1810,23 +1941,58 @@ void DrawDeviceControlsSound()
                 ImGui::Unindent();
             }
 
-            if (FeatureAvailable(MDR_FEATURE_LISTENING_CINEMA) &&
-                ImGui::RadioButton(TrLable(i18n::TextId::Cinema), listening.mode == MDR_LISTENING_CINEMA))
-                listening.mode = MDR_LISTENING_CINEMA, changed = true;
-
-            if (FeatureAvailable(MDR_FEATURE_LISTENING_VOICE_BOOST) &&
-                ImGui::RadioButton(TrLable(i18n::TextId::VoiceBoost), listening.mode == MDR_LISTENING_VOICE_BOOST))
-                listening.mode = MDR_LISTENING_VOICE_BOOST, changed = true;
-
-            if (FeatureAvailable(MDR_FEATURE_LISTENING_SOUND_LEAKAGE_REDUCTION) &&
-                ImGui::RadioButton(TrLable(i18n::TextId::SoundLeakageReduction),
-                                   listening.mode == MDR_LISTENING_SOUND_LEAKAGE_REDUCTION))
-                listening.mode = MDR_LISTENING_SOUND_LEAKAGE_REDUCTION, changed = true;
+            if (FeatureAvailable(MDR_FEATURE_LISTENING_CINEMA))
+                ListeningRadio(i18n::TextId::Cinema, MDR_LISTENING_CINEMA);
+            if (FeatureAvailable(MDR_FEATURE_LISTENING_VOICE_BOOST))
+                ListeningRadio(i18n::TextId::VoiceBoost, MDR_LISTENING_VOICE_BOOST);
+            if (FeatureAvailable(MDR_FEATURE_LISTENING_SOUND_LEAKAGE_REDUCTION))
+                ListeningRadio(i18n::TextId::SoundLeakageReduction, MDR_LISTENING_SOUND_LEAKAGE_REDUCTION);
 
             if (changed && listeningAvailable)
                 mdrHeadphonesSetListening(gDevice, &listening);
             ImGui::TreePop();
         }
+    }
+    /* Connection priority */
+    if (FeatureAvailable(MDR_FEATURE_CONNECTION_MODE) &&
+        ImHeadingTreeNode(TrLable(i18n::TextId::ConnectionMode), ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        MDRConnectionMode mode{};
+        if (mdrHeadphonesGetConnectionMode(gDevice, MDR_PROPERTY_DESIRED, &mode) == MDR_RESULT_OK)
+        {
+            if (ImGui::RadioButton(TrLable(i18n::TextId::PrioritySoundQuality),
+                                   mode.audio_priority == MDR_AUDIO_PRIORITY_QUALITY) &&
+                mode.audio_priority != MDR_AUDIO_PRIORITY_QUALITY)
+            {
+                mode.audio_priority = MDR_AUDIO_PRIORITY_QUALITY;
+                mdrHeadphonesSetConnectionMode(gDevice, &mode);
+            }
+            if (ImGui::RadioButton(TrLable(i18n::TextId::PriorityConnectionStability),
+                                   mode.audio_priority == MDR_AUDIO_PRIORITY_STABILITY) &&
+                mode.audio_priority != MDR_AUDIO_PRIORITY_STABILITY)
+            {
+                mode.audio_priority = MDR_AUDIO_PRIORITY_STABILITY;
+                mdrHeadphonesSetConnectionMode(gDevice, &mode);
+            }
+            ImHelpText(Tr(i18n::TextId::ConnectionModeHelp));
+        }
+        ImGui::TreePop();
+    }
+    /* Safe Listening */
+    if (FeatureAvailable(MDR_FEATURE_SAFE_LISTENING) &&
+        ImHeadingTreeNode(TrLable(i18n::TextId::SafeListening), ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        MDRSafeListening safe{};
+        if (mdrHeadphonesGetSafeListening(gDevice, MDR_PROPERTY_CURRENT, &safe) == MDR_RESULT_OK)
+        {
+            if (safe.sound_pressure != 0xffu)
+                ImGui::TextUnformatted(
+                    mdr::Format(fmt::runtime(Tr(i18n::TextId::SoundPressure)), safe.sound_pressure).c_str());
+            else
+                ImGui::TextUnformatted(Tr(i18n::TextId::SoundPressureUnavailable));
+            ImHelpText(Tr(i18n::TextId::SafeListeningHelp));
+        }
+        ImGui::TreePop();
     }
     /* EQ & DSEE */
     if (ImHeadingTreeNode(TrLable(i18n::TextId::EqualizerDsee), ImGuiTreeNodeFlags_DefaultOpen))
@@ -1849,18 +2015,21 @@ void DrawDeviceControlsSound()
         ImGui::BeginDisabled(!equalizerUsable);
         // An empty list means the device has not answered yet, not that it has no presets.
         ImGui::BeginDisabled(selections.empty());
-        if (ImComboBoxItems<MDREqualizerPreset, std::dynamic_extent>(TrLable(i18n::TextId::Preset), std::span{selections},
-                                                                 equalizer.preset, formatPreset) && equalizerAvailable)
+        if (ImComboBoxItems<MDREqualizerPreset, std::dynamic_extent>(
+                TrLable(i18n::TextId::Preset), std::span{selections}, equalizer.preset, formatPreset) &&
+            equalizerAvailable)
             mdrHeadphonesSetEqualizerPreset(gDevice, equalizer.preset);
         ImGui::EndDisabled();
         if (Iequalizer(equalizerBands))
             SetEqualizerBands(equalizerBands);
-        if (equalizerBands.size() == 5)
+        // NOT_SUPPORTED (no range) when the current layout has no Clear Bass, e.g. 10 bands.
+        if (const auto clearBassRange = GetRange(MDR_VALUE_EQUALIZER_CLEAR_BASS_MIN, MDR_VALUE_EQUALIZER_CLEAR_BASS_MAX,
+                                                 MDR_VALUE_EQUALIZER_CLEAR_BASS_STEP))
         {
             ImHeading(Tr(i18n::TextId::ClearBass), IM_FONTSIZE_SUBHEADING);
             ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
             int clearBass = static_cast<int>(equalizer.clear_bass);
-            if (ImGui::SliderInt("##", &clearBass, -10, 10) && equalizerAvailable)
+            if (ImSliderIntRange("##", &clearBass, *clearBassRange) && equalizerAvailable)
                 mdrHeadphonesSetEqualizerClearBass(gDevice, static_cast<int32_t>(clearBass));
         }
         ImGui::EndDisabled();
@@ -1868,7 +2037,8 @@ void DrawDeviceControlsSound()
         ImGui::BeginDisabled(!FeatureAvailable(MDR_FEATURE_DSEE) || !dseeUsable);
         if (ImGui::RadioButton(TrLable(i18n::TextId::Off), equalizer.dsee_enabled == MDR_FALSE) && equalizerAvailable)
             mdrHeadphonesSetDSEE(gDevice, MDR_FALSE);
-        if (ImGui::RadioButton(TrLable(i18n::TextId::OnAuto), equalizer.dsee_enabled != MDR_FALSE) && equalizerAvailable)
+        if (ImGui::RadioButton(TrLable(i18n::TextId::OnAuto), equalizer.dsee_enabled != MDR_FALSE) &&
+            equalizerAvailable)
             mdrHeadphonesSetDSEE(gDevice, MDR_TRUE);
         ImGui::EndDisabled();
         ImGui::TreePop();
@@ -1905,7 +2075,6 @@ void DrawDeviceControlsDevices()
     MDRBoolean switchControlEnabled = MDR_TRUE;
     if (supportFix)
         mdrHeadphonesGetSourceSwitchControl(gDevice, MDR_PROPERTY_DESIRED, &switchControlEnabled);
-    // Sound Connect's "Fixing playback device" is the negation of source switch control.
     const bool playbackFixed = switchControlEnabled == MDR_FALSE;
     auto DrawDeviceElement = [&](const DeviceView& device, bool selected) -> bool
     {
@@ -1932,7 +2101,9 @@ void DrawDeviceControlsDevices()
                 if (ImModalButton(TrLable(i18n::TextId::SwitchPlayback, PSI_VOLUME_DOWN), 1, columns))
                     StageDeviceAction(MDR_PAIRED_DEVICE_SELECT_PLAYBACK, device.mac.c_str());
                 if (canFix &&
-                    ImModalButton(playbackFixed ? TrLable(i18n::TextId::UnfixPlayback, PSI_UNLOCK) : TrLable(i18n::TextId::FixPlayback, PSI_LOCK), 2, columns))
+                    ImModalButton(playbackFixed ? TrLable(i18n::TextId::UnfixPlayback, PSI_UNLOCK)
+                                                : TrLable(i18n::TextId::FixPlayback, PSI_LOCK),
+                                  2, columns))
                     mdrHeadphonesSetSourceSwitchControl(gDevice, playbackFixed ? MDR_TRUE : MDR_FALSE);
             }
             else
@@ -2009,48 +2180,119 @@ void DrawDeviceControlsSystem()
     /* General Settings */
     if (ImHeadingTreeNode(TrLable(i18n::TextId::GeneralSettings), ImGuiTreeNodeFlags_DefaultOpen))
     {
+        // Sorted for lower_bound. Keys the device sends that aren't listed here are shown humanized.
         using StringPair = std::pair<const char*, i18n::TextId>;
-        const auto kFormatGSString = [](const char* key, std::span<const StringPair> strings) -> const char*
-        {
-            auto it = std::lower_bound(strings.begin(), strings.end(), key, [](const StringPair& lhs, const char* rhs)
-                                       { return strcmp(lhs.first, rhs) < 0; });
-            if (it == strings.end() || strcmp(it->first, key) != 0)
-                return Tr(i18n::TextId::UnknownKey);
-            return i18n::Translate(it->second, clientGetAppLocale());
-        };
-        constexpr StringPair kGSSubjectStrings[] = {{"MULTIPOINT_SETTING", i18n::TextId::Multipoint},
-                                                    {"SIDETONE_SETTING", i18n::TextId::Sidetone},
-                                                    {"TOUCH_PANEL_SETTING", i18n::TextId::TouchControl}};
-        constexpr StringPair kGSSummaryStrings[] = {
+        constexpr StringPair kGSStrings[] = {
+            {"MULTIPOINT_SETTING", i18n::TextId::Multipoint},
             {"MULTIPOINT_SETTING_SUMMARY", i18n::TextId::MultipointSummary},
             {"MULTIPOINT_SETTING_SUMMARY_LDAC_AVAILABLE", i18n::TextId::MultipointLdacSummary},
+            {"SIDETONE_SETTING", i18n::TextId::Sidetone},
             {"SIDETONE_SETTING_SUMMARY", i18n::TextId::SidetoneSummary},
+            {"TOUCH_PANEL_SETTING", i18n::TextId::TouchControl},
+        };
+        const auto translate = [&](const mdr::String& key) -> std::optional<mdr::String>
+        {
+            const auto it =
+                std::lower_bound(std::begin(kGSStrings), std::end(kGSStrings), key.c_str(),
+                                 [](const StringPair& lhs, const char* rhs) { return strcmp(lhs.first, rhs) < 0; });
+            if (it == std::end(kGSStrings) || key != it->first)
+                return std::nullopt;
+            return mdr::String{i18n::Translate(it->second, clientGetAppLocale())};
+        };
+        // "TAP_SENSITIVITY_SETTING_ELEM_LOW" -> "Low", "TAP_SENSITIVITY_SETTING" -> "Tap Sensitivity Setting"
+        // TODO @mos9527: We may want to translate these with some kind of dictionary. Note that these are *string* keys
+        //                and there's no exhaustive list of them *yet*.
+        const auto humanize = [](std::string_view key) -> mdr::String
+        {
+            if (const auto elem = key.rfind("_ELEM_"); elem != std::string_view::npos)
+                key.remove_prefix(elem + 6);
+            mdr::String out;
+            bool wordStart = true;
+            for (const char c : key)
+            {
+                if (c == '_')
+                {
+                    out.push_back(' ');
+                    wordStart = true;
+                    continue;
+                }
+                out.push_back(static_cast<char>(wordStart ? std::toupper(static_cast<unsigned char>(c))
+                                                          : std::tolower(static_cast<unsigned char>(c))));
+                wordStart = false;
+            }
+            return out;
+        };
+        // TODO @mos9527: See @ref humanize
+        const auto subjectText = [&](const mdr::String& text, bool isKey) -> mdr::String
+        {
+            if (text.empty())
+                return Tr(i18n::TextId::UnknownKey);
+            if (!isKey)
+                return text;
+            return translate(text).value_or(humanize(text));
+        };
+        const auto summaryText = [&](const mdr::String& text, bool isKey) -> mdr::String
+        {
+            if (text.empty() || !isKey)
+                return text;
+            return translate(text).value_or(humanize(text));
         };
         for (auto& [info, setting] : generalSettings)
         {
-            if (info.type != MDR_GENERAL_SETTING_BOOLEAN)
+            if (info.type != MDR_GENERAL_SETTING_BOOLEAN && info.type != MDR_GENERAL_SETTING_LIST)
                 continue;
-            const mdr::String subjectKey = GetText(MDR_TEXT_GENERAL_SETTING_SUBJECT, info.index);
-            const mdr::String summaryKey = GetText(MDR_TEXT_GENERAL_SETTING_SUMMARY, info.index);
-            const char* subject = kFormatGSString(subjectKey.c_str(), kGSSubjectStrings);
-            const char* summary = kFormatGSString(summaryKey.c_str(), kGSSummaryStrings);
-            bool value = setting.boolean_value != MDR_FALSE;
+            const bool isKey = info.text_is_key != MDR_FALSE;
+            const mdr::String subject = subjectText(GetText(MDR_TEXT_GENERAL_SETTING_SUBJECT, info.index), isKey);
+            const mdr::String summary = summaryText(GetText(MDR_TEXT_GENERAL_SETTING_SUMMARY, info.index), isKey);
             ImGui::PushID(static_cast<int>(info.index));
-            ImGui::BeginDisabled(subjectKey.empty() || !info.writable);
+            ImGui::BeginDisabled(!info.writable);
             const mdr::String subjectLabel = mdr::Format("{}###setting", subject);
-            if (ImGui::Checkbox(subjectLabel.c_str(), &value))
+            if (info.type == MDR_GENERAL_SETTING_BOOLEAN)
             {
-                setting.boolean_value = value ? MDR_TRUE : MDR_FALSE;
-                mdrHeadphonesSetGeneralSetting(gDevice, &setting);
+                bool value = setting.boolean_value != MDR_FALSE;
+                if (ImGui::Checkbox(subjectLabel.c_str(), &value))
+                {
+                    setting.boolean_value = value ? MDR_TRUE : MDR_FALSE;
+                    mdrHeadphonesSetGeneralSetting(gDevice, &setting);
+                }
             }
-            if (!summaryKey.empty())
+            else
             {
-                ImStylesRAII scope;
-                scope.PushFont(IM_FONTSIZE_CAPTION);
-                ImGui::Bullet();
-                ImGui::SameLine();
-                ImGui::TextWrapped("%s", summary);
+                mdr::Vector<mdr::String> options, summaries;
+                for (uint32_t i = 0; i < info.option_count; ++i)
+                {
+                    const uint32_t optionIndex = MDR_GENERAL_SETTING_OPTION_INDEX(info.index, i);
+                    const bool optionIsKey =
+                        GetValue(MDR_VALUE_GENERAL_SETTING_OPTION_TEXT_IS_KEY, optionIndex).value_or(0) != 0;
+                    options.push_back(
+                        subjectText(GetText(MDR_TEXT_GENERAL_SETTING_OPTION_SUBJECT, optionIndex), optionIsKey));
+                    summaries.push_back(
+                        summaryText(GetText(MDR_TEXT_GENERAL_SETTING_OPTION_SUMMARY, optionIndex), optionIsKey));
+                }
+                const char* preview = setting.list_value < options.size() ? options[setting.list_value].c_str() : "";
+                if (ImGui::BeginCombo(subjectLabel.c_str(), preview))
+                {
+                    for (uint32_t i = 0; i < options.size(); ++i)
+                    {
+                        const bool selected = i == setting.list_value;
+                        const mdr::String optionLabel = mdr::Format("{}###{}", options[i], i);
+                        if (ImGui::Selectable(optionLabel.c_str(), selected) && !selected)
+                        {
+                            setting.list_value = i;
+                            mdrHeadphonesSetGeneralSetting(gDevice, &setting);
+                        }
+                        if (ImGui::IsItemHovered() && !summaries[i].empty())
+                            ImGui::SetTooltip("%s", summaries[i].c_str());
+                        if (selected)
+                            ImGui::SetItemDefaultFocus();
+                    }
+                    ImGui::EndCombo();
+                }
+                if (setting.list_value < summaries.size() && !summaries[setting.list_value].empty())
+                    ImHelpText(summaries[setting.list_value].c_str());
             }
+            if (!summary.empty())
+                ImHelpText(summary.c_str());
             ImGui::EndDisabled();
             ImGui::PopID();
         }
@@ -2080,6 +2322,58 @@ void DrawDeviceControlsSystem()
             ImGui::TreePop();
         }
     }
+    /* Voice Assistant */
+    if (FeatureAvailable(MDR_FEATURE_VOICE_ASSISTANT) &&
+        ImHeadingTreeNode(TrLable(i18n::TextId::VoiceAssistant), ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        MDRVoiceAssistantSettings assistant{};
+        if (mdrHeadphonesGetVoiceAssistant(gDevice, MDR_PROPERTY_DESIRED, &assistant) == MDR_RESULT_OK)
+        {
+            ImHelpText(Tr(i18n::TextId::VoiceAssistantDescription));
+            const auto options = GetVoiceAssistantOptions();
+            bool excluded = false;
+            ImGui::BeginDisabled(assistant.available == MDR_FALSE);
+            for (const MDRVoiceAssistantOption& option : options)
+            {
+                const bool selected = assistant.assistant == option.assistant;
+                // As with assignable controls, Google Assistant is only kept while it is selected.
+                if (option.assistant == MDR_VOICE_ASSISTANT_GOOGLE_ASSISTANT && !selected)
+                    continue;
+                excluded |= option.available == MDR_FALSE;
+                ImGui::BeginDisabled(option.available == MDR_FALSE && !selected);
+                const mdr::String label =
+                    mdr::Format("{}###VoiceAssistant{}", FormatVoiceAssistant(option.assistant), option.assistant);
+                if (ImGui::RadioButton(label.c_str(), selected) && !selected)
+                    mdrHeadphonesSetVoiceAssistant(gDevice, option.assistant);
+                ImGui::EndDisabled();
+            }
+            ImGui::EndDisabled();
+
+            ImStylesRAII scope;
+            scope.PushFont(IM_FONTSIZE_CAPTION);
+            if (assistant.assistant == MDR_VOICE_ASSISTANT_OTHER_DEVICE)
+                ImGui::TextWrapped(PSI_INFO_SIGN_ALT " %s", Tr(i18n::TextId::VoiceAssistantOtherDevice));
+            if (assistant.available == MDR_FALSE)
+                ImGui::TextWrapped(PSI_INFO_SIGN_ALT " %s", Tr(i18n::TextId::CurrentlyUnavailable));
+            else if (excluded)
+                ImGui::TextWrapped(PSI_INFO_SIGN_ALT " %s", Tr(i18n::TextId::ListeningEqUnavailable));
+            switch (assistant.key)
+            {
+            case MDR_VOICE_ASSISTANT_KEY_TOUCH_PANEL:
+                ImGui::TextWrapped("%s", Tr(i18n::TextId::VoiceAssistantTouchPanel));
+                break;
+            case MDR_VOICE_ASSISTANT_KEY_ASSIGNABLE_BUTTON:
+                ImGui::TextWrapped("%s", Tr(i18n::TextId::VoiceAssistantAssignableButton));
+                break;
+            case MDR_VOICE_ASSISTANT_KEY_ASSIGNABLE_SENSOR:
+                ImGui::TextWrapped("%s", Tr(i18n::TextId::VoiceAssistantAssignableSensor));
+                break;
+            default:
+                break;
+            }
+        }
+        ImGui::TreePop();
+    }
     /* NC/ASM Button Settings */
     if (FeatureAvailable(MDR_FEATURE_NOISE_CONTROL_BUTTON) &&
         ImHeadingTreeNode(TrLable(i18n::TextId::NoiseButtonFunction), ImGuiTreeNodeFlags_DefaultOpen))
@@ -2089,7 +2383,8 @@ void DrawDeviceControlsSystem()
             constexpr MDRNoiseButtonMode kSelections[] = {MDR_NOISE_BUTTON_NONE, MDR_NOISE_BUTTON_NOISE_AMBIENT_OFF,
                                                           MDR_NOISE_BUTTON_NOISE_AMBIENT, MDR_NOISE_BUTTON_NOISE_OFF,
                                                           MDR_NOISE_BUTTON_AMBIENT_OFF};
-            if (ImComboBoxItems(TrLable(i18n::TextId::Function), std::span{kSelections}, noise.button_mode, FormatNoiseButtonMode))
+            if (ImComboBoxItems(TrLable(i18n::TextId::Function), std::span{kSelections}, noise.button_mode,
+                                FormatNoiseButtonMode))
                 mdrHeadphonesSetNoiseControl(gDevice, &noise);
         }
         ImGui::TreePop();
@@ -2097,7 +2392,8 @@ void DrawDeviceControlsSystem()
     MDRPower power{};
     const bool havePower = mdrHeadphonesGetPower(gDevice, MDR_PROPERTY_DESIRED, &power) == MDR_RESULT_OK;
     /* Head Gesture */
-    if (FeatureAvailable(MDR_FEATURE_HEAD_GESTURE) && ImHeadingTreeNode(TrLable(i18n::TextId::HeadGesture), ImGuiTreeNodeFlags_DefaultOpen))
+    if (FeatureAvailable(MDR_FEATURE_HEAD_GESTURE) &&
+        ImHeadingTreeNode(TrLable(i18n::TextId::HeadGesture), ImGuiTreeNodeFlags_DefaultOpen))
     {
         bool enabled = power.head_gesture != MDR_FALSE;
         if (ImGui::Checkbox(TrLable(i18n::TextId::Enabled), &enabled) && havePower)
@@ -2111,10 +2407,12 @@ void DrawDeviceControlsSystem()
     if (FeatureAvailable(MDR_FEATURE_AUTO_POWER_OFF) &&
         ImHeadingTreeNode(TrLable(i18n::TextId::AutoPowerOff), ImGuiTreeNodeFlags_DefaultOpen))
     {
-        constexpr uint32_t kSelections[] = {0, 5, 15, 30, 60, 180};
-        bool changed =
-            ImComboBoxItems(TrLable(i18n::TextId::Time), std::span{kSelections}, power.auto_power_off_minutes, FormatAutoPowerOff);
-        if (FeatureAvailable(MDR_FEATURE_WEARING_DETECTION) && power.wearing_power != MDR_WEARING_POWER_UNAVAILABLE)
+        const mdr::Vector<uint32_t> selections = GetAutoPowerOffOptions();
+        bool changed = false;
+        if (selections.size() > 1)
+            changed = ImComboBoxItems<uint32_t, std::dynamic_extent>(TrLable(i18n::TextId::Time), std::span{selections},
+                                                                     power.auto_power_off_minutes, FormatAutoPowerOff);
+        if (power.wearing_power != MDR_WEARING_POWER_UNAVAILABLE)
         {
             bool whenRemoved = power.wearing_power == MDR_WEARING_POWER_WHEN_REMOVED;
             if (ImGui::Checkbox(TrLable(i18n::TextId::PowerOffRemoved), &whenRemoved))
@@ -2144,7 +2442,8 @@ void DrawDeviceControlsSystem()
         ImGui::Checkbox(TrLable(i18n::TextId::Enabled), &gPauseMediaOnRemove);
         ImGui::SameLine();
         ImGui::TextDisabled("(%s, %s)", FormatWearingStatus(wearingStatus),
-                            HostMediaNeedsPausing() ? Tr(i18n::TextId::AnotherDeviceConnected) : Tr(i18n::TextId::HostPauseNotNeeded));
+                            HostMediaNeedsPausing() ? Tr(i18n::TextId::AnotherDeviceConnected)
+                                                    : Tr(i18n::TextId::HostPauseNotNeeded));
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s", Tr(i18n::TextId::HostPauseHelp));
         ImGui::TreePop();
@@ -2160,12 +2459,13 @@ void DrawDeviceControlsSystem()
             bool enabled = voice.enabled != MDR_FALSE;
             if (ImGui::Checkbox(TrLable(i18n::TextId::Enabled), &enabled))
                 voice.enabled = enabled ? MDR_TRUE : MDR_FALSE, changed = true;
-            if (FeatureAvailable(MDR_FEATURE_VOICE_GUIDANCE_VOLUME))
+            if (const auto range = GetRange(MDR_VALUE_VOICE_GUIDANCE_VOLUME_MIN, MDR_VALUE_VOICE_GUIDANCE_VOLUME_MAX,
+                                            MDR_VALUE_VOICE_GUIDANCE_VOLUME_STEP))
             {
                 ImHeading(Tr(i18n::TextId::Volume), IM_FONTSIZE_SUBHEADING);
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
                 int volume = static_cast<int>(voice.volume);
-                if (ImGui::SliderInt("##Volume", &volume, -2, 2))
+                if (ImSliderIntRange("##Volume", &volume, *range))
                     voice.volume = static_cast<int32_t>(volume), changed = true;
             }
             if (changed)
@@ -2231,6 +2531,7 @@ void DrawDeviceControlsAbout()
             {i18n::TextId::PlaybackVolume, MDR_FEATURE_PLAYBACK_VOLUME},
             {i18n::TextId::NoiseCancelling, MDR_FEATURE_NOISE_CANCELLING},
             {i18n::TextId::AmbientSound, MDR_FEATURE_AMBIENT_SOUND},
+            {i18n::TextId::WindNoiseReduction, MDR_FEATURE_WIND_NOISE_REDUCTION},
             {i18n::TextId::AdaptiveAmbientSound, MDR_FEATURE_ADAPTIVE_AMBIENT_SOUND},
             {i18n::TextId::SpeakToChat, MDR_FEATURE_SPEAK_TO_CHAT},
             {i18n::TextId::ListeningMode, MDR_FEATURE_LISTENING_MODE},
@@ -2254,7 +2555,9 @@ void DrawDeviceControlsAbout()
             {i18n::TextId::Shutdown, MDR_FEATURE_SHUTDOWN},
             {i18n::TextId::ConnectionMode, MDR_FEATURE_CONNECTION_MODE},
             {i18n::TextId::SafeListening, MDR_FEATURE_SAFE_LISTENING},
+            {i18n::TextId::FixPlayback, MDR_FEATURE_SOURCE_SWITCH_CONTROL},
             {i18n::TextId::WearingStatus, MDR_FEATURE_WEARING_STATUS},
+            {i18n::TextId::VoiceAssistant, MDR_FEATURE_VOICE_ASSISTANT},
         };
         if (ImGui::BeginTable("##Features", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit))
         {
@@ -2438,11 +2741,16 @@ void DrawDeviceDisconnect()
                   MaterialYouTheme::ArgbToImU32(MaterialYouTheme::FixedSurfaceColors::error),
                   ImGui::GetFontSize() * 0.25f, true);
         if (!connectionAttempt.lastError.empty())
-            ImGui::TextWrapped("%s", mdr::Format(fmt::runtime(Tr(i18n::TextId::ConnectionError)), connectionAttempt.lastError).c_str());
+            ImGui::TextWrapped(
+                "%s",
+                mdr::Format(fmt::runtime(Tr(i18n::TextId::ConnectionError)), connectionAttempt.lastError).c_str());
         else if (conn)
-            ImGui::TextWrapped("%s", mdr::Format(fmt::runtime(Tr(i18n::TextId::ConnectionError)), mdrConnectionGetLastError(conn)).c_str());
+            ImGui::TextWrapped(
+                "%s",
+                mdr::Format(fmt::runtime(Tr(i18n::TextId::ConnectionError)), mdrConnectionGetLastError(conn)).c_str());
         if (!gHeadphonesError.empty())
-            ImGui::TextWrapped("%s", mdr::Format(fmt::runtime(Tr(i18n::TextId::HeadphonesError)), gHeadphonesError).c_str());
+            ImGui::TextWrapped("%s",
+                               mdr::Format(fmt::runtime(Tr(i18n::TextId::HeadphonesError)), gHeadphonesError).c_str());
 #ifdef MDR_CLIENT_DEBUGGER
         ImGui::Separator();
         ImTextCentered(mdr::Format(PSI_INFO_SIGN " {}", Tr(i18n::TextId::DebuggerHelp)).c_str(), IM_FONTSIZE_CAPTION);
@@ -2557,9 +2865,47 @@ void clientEnterDebuggerReplayMode()
 }
 #endif
 
+static bool PrepareDefaultFontFallback()
+{
+    if (gDefaultFontFallbackPrepared)
+        return true;
+    // Prefer Japanese for kana and kanji in media metadata. Other CJK fonts may still
+    // provide useful coverage if unavailable. Keep Plex Sans (including its icons) first.
+    static constexpr AppLocale candidates[] = {AppLocale::JAPANESE, AppLocale::SIMPLIFIED_CHINESE,
+                                               AppLocale::TRADITIONAL_CHINESE, AppLocale::KOREAN};
+    for (const AppLocale locale : candidates)
+    {
+        const char* fontData{};
+        int faceIndex{};
+        const int fontSize = clientPlatformLocateFontBinary(locale, &fontData, &faceIndex);
+        if (fontSize < 0)
+            return false; // Asynchronous IO: keep rendering English and retry next frame.
+        if (fontSize == 0 || !fontData || faceIndex < 0)
+            continue;
+        ImFontConfig config{};
+        config.FontDataOwnedByAtlas = false;
+        config.FontNo = static_cast<ImU32>(faceIndex);
+        config.MergeMode = true;
+        config.DstFont = gEmbeddedFont;
+        config.GlyphExcludeRanges = gIconGlyphRanges;
+        if (ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<char*>(fontData), fontSize, 15.0f, &config))
+        {
+            MDR_LOG("Loaded English fallback font: locale {}, {} bytes, face {}", locale, fontSize, faceIndex);
+            gDefaultFontFallbackPrepared = true;
+            return true;
+        }
+        MDR_LOG("Unable to load English fallback font: locale {}, face {}", locale, faceIndex);
+    }
+    MDR_LOG("No usable English fallback font; keeping the embedded font only.");
+    gDefaultFontFallbackPrepared = true;
+    return true;
+}
+
 bool clientInit(float displayScale, const char* fontPath)
 {
     gPlatformFontLoaded = false;
+    gEmbeddedFont = nullptr;
+    gDefaultFontFallbackPrepared = false;
     if (fontPath)
     {
         void* fontData{};
@@ -2600,7 +2946,8 @@ bool clientInit(float displayScale, const char* fontPath)
 #ifdef MDR_CLIENT_DEBUGGER
     ImFont* monospaceFont = io.Fonts->AddFontDefault();
 #endif
-    io.FontDefault = io.Fonts->AddFontFromMemoryCompressedBase85TTF(kEmbedFontPlexSansIcon, 15.0f);
+    gEmbeddedFont = io.Fonts->AddFontFromMemoryCompressedBase85TTF(kEmbedFontPlexSansIcon, 15.0f);
+    io.FontDefault = gEmbeddedFont;
 #ifdef MDR_CLIENT_DEBUGGER
     clientDebuggerSetMonospaceFont(monospaceFont);
 #endif
@@ -2621,7 +2968,8 @@ bool clientOnFrame(SDL_Window* window)
         const AppLocale locale = gAppLocale;
         if (!useFontFallback && locale == AppLocale::DEFAULT)
         {
-            gPlatformFontLoaded = true;
+            io.FontDefault = gEmbeddedFont;
+            gPlatformFontLoaded = PrepareDefaultFontFallback();
             break;
         }
         const char* fontData = gFontFallbackData;
@@ -2668,6 +3016,9 @@ bool clientOnFrame(SDL_Window* window)
             // which the embedded font always covers.
             MDR_LOG("No usable font for locale {}, falling back to {}.", gAppLocale, AppLocale::DEFAULT);
             gAppLocale = AppLocale::DEFAULT;
+            io.FontDefault = gEmbeddedFont;
+            if (!useFontFallback)
+                continue;
         }
         gPlatformFontLoaded = true;
     }
@@ -2711,4 +3062,6 @@ void clientDestroy()
     ImGui::DestroyContext();
     DestroyFontFallback();
     gPlatformFontLoaded = false;
+    gEmbeddedFont = nullptr;
+    gDefaultFontFallbackPrepared = false;
 }

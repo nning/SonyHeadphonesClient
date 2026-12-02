@@ -45,94 +45,82 @@ namespace mdr
             const t1::DisplayLanguage lang = t1::DisplayLanguage::ENGLISH;
             if (state.mSupport.contains(t1::FunctionType::GENERAL_SETTING_1))
             {
-                SendCommandACK(t1::GsGetCapability, {
-                               .type = t1::GsInquiredType::GENERAL_SETTING1, .displayLanguage = lang
-                               });
-                SendCommandACK(t1::GsGetParam, {
-                               .type = t1::GsInquiredType::GENERAL_SETTING1
-                               });
+                SendCommandACK(t1::GsGetCapability,
+                               {.type = t1::GsInquiredType::GENERAL_SETTING1, .displayLanguage = lang});
+                SendCommandACK(t1::GsGetParam, {.type = t1::GsInquiredType::GENERAL_SETTING1});
             }
             if (state.mSupport.contains(t1::FunctionType::GENERAL_SETTING_2))
             {
-                SendCommandACK(t1::GsGetCapability, {
-                               .type = t1::GsInquiredType::GENERAL_SETTING2, .displayLanguage = lang
-                               });
-                SendCommandACK(t1::GsGetParam, {
-                               .type = t1::GsInquiredType::GENERAL_SETTING2
-                               });
+                SendCommandACK(t1::GsGetCapability,
+                               {.type = t1::GsInquiredType::GENERAL_SETTING2, .displayLanguage = lang});
+                SendCommandACK(t1::GsGetParam, {.type = t1::GsInquiredType::GENERAL_SETTING2});
             }
             if (state.mSupport.contains(t1::FunctionType::GENERAL_SETTING_3))
             {
-                SendCommandACK(t1::GsGetCapability, {
-                               .type = t1::GsInquiredType::GENERAL_SETTING3, .displayLanguage = lang
-                               });
-                SendCommandACK(t1::GsGetParam, {
-                               .type = t1::GsInquiredType::GENERAL_SETTING3
-                               });
+                SendCommandACK(t1::GsGetCapability,
+                               {.type = t1::GsInquiredType::GENERAL_SETTING3, .displayLanguage = lang});
+                SendCommandACK(t1::GsGetParam, {.type = t1::GsInquiredType::GENERAL_SETTING3});
             }
             if (state.mSupport.contains(t1::FunctionType::GENERAL_SETTING_4))
             {
-                SendCommandACK(t1::GsGetCapability, {
-                               .type = t1::GsInquiredType::GENERAL_SETTING4, .displayLanguage = lang
-                               });
-                SendCommandACK(t1::GsGetParam, {
-                               .type = t1::GsInquiredType::GENERAL_SETTING4
-                               });
+                SendCommandACK(t1::GsGetCapability,
+                               {.type = t1::GsInquiredType::GENERAL_SETTING4, .displayLanguage = lang});
+                SendCommandACK(t1::GsGetParam, {.type = t1::GsInquiredType::GENERAL_SETTING4});
             }
         }
 
         /* DSEE */
-        if ((flags & MDR_HEADPHONES_INIT_DSEE) != 0u &&
-            state.mSupport.contains(t1::FunctionType::UPSCALING_AUTO_OFF))
-            SendCommandACK(t1::AudioGetCapability, {
-                       .type = t1::AudioInquiredType::UPSCALING
-                       });
+        if ((flags & MDR_HEADPHONES_INIT_DSEE) != 0u && state.mSupport.contains(t1::FunctionType::UPSCALING_AUTO_OFF))
+            SendCommandACK(t1::AudioGetCapability, {.type = t1::AudioInquiredType::UPSCALING});
 
         /* Assignable controls */
         if ((flags & MDR_HEADPHONES_INIT_ASSIGNABLE_CONTROLS) != 0u)
         {
             t1::SystemInquiredType assignableType{};
-            if (AssignableSettingsInquiredType(state, assignableType))
+            if (state.assignableSettingsInquiredType(assignableType))
                 SendCommandACK(t1::SystemGetCapability, {.type = assignableType});
         }
 
         /* Receive alerts for certain operations like toggling multipoint */
-        if ((flags & MDR_HEADPHONES_INIT_ALERT) != 0u &&
-            state.mSupport.contains(t1::FunctionType::FIXED_MESSAGE))
-            SendCommandACK(t1::AlertSetStatusFixedMessage, { .status = EnableDisable::ENABLE});
+        if ((flags & MDR_HEADPHONES_INIT_ALERT) != 0u && state.mSupport.contains(t1::FunctionType::FIXED_MESSAGE))
+            SendCommandACK(t1::AlertSetStatusFixedMessage, {.status = EnableDisable::ENABLE});
 
         /* Codec Type */
         if ((flags & MDR_HEADPHONES_INIT_CONNECTION) != 0u &&
             state.mSupport.contains(t1::FunctionType::CODEC_INDICATOR))
-            SendCommandACK(t1::CommonGetStatus, { .type = t1::CommonInquiredType::AUDIO_CODEC });
+            SendCommandACK(t1::CommonGetStatus, {.type = t1::CommonInquiredType::AUDIO_CODEC});
 
         /* Playback Metadata, Volume, Play/Pause */
         if ((flags & MDR_HEADPHONES_INIT_PLAYBACK) != 0u && state.mSupport.containsPlaybackController())
         {
             SendCommandACK(t1::GetPlayParam,
-                           { .type = t1::PlayInquiredType::PLAYBACK_CONTROL_WITH_CALL_VOLUME_ADJUSTMENT });
-            SendCommandACK(t1::GetPlayParam, { .type = t1::PlayInquiredType::MUSIC_VOLUME });
+                           {.type = t1::PlayInquiredType::PLAYBACK_CONTROL_WITH_CALL_VOLUME_ADJUSTMENT});
+            SendCommandACK(t1::GetPlayParam, {.type = t1::PlayInquiredType::MUSIC_VOLUME});
             SendCommandACK(t1::GetPlayStatus,
-                           { .type = t1::PlayInquiredType::PLAYBACK_CONTROL_WITH_CALL_VOLUME_ADJUSTMENT });
+                           {.type = t1::PlayInquiredType::PLAYBACK_CONTROL_WITH_CALL_VOLUME_ADJUSTMENT});
         }
 
         /* NC/AMB */
-        if ((flags & MDR_HEADPHONES_INIT_NOISE_CONTROL) != 0u && state.mSupport.contains(
-            t1::FunctionType::MODE_NC_ASM_NOISE_CANCELLING_DUAL_AMBIENT_SOUND_MODE_LEVEL_ADJUSTMENT))
+        if ((flags & MDR_HEADPHONES_INIT_NOISE_CONTROL) != 0u &&
+            state.mSupport.contains(
+                t1::FunctionType::MODE_NC_ASM_NOISE_CANCELLING_DUAL_AMBIENT_SOUND_MODE_LEVEL_ADJUSTMENT))
         {
             SendCommandACK(t1::NcAsmGetParam,
-                           { .inquiredType = t1::NcAsmInquiredType::MODE_NC_ASM_DUAL_NC_MODE_SWITCH_AND_ASM_SEAMLESS});
+                           {.inquiredType = t1::NcAsmInquiredType::MODE_NC_ASM_DUAL_NC_MODE_SWITCH_AND_ASM_SEAMLESS});
         }
-        else if ((flags & MDR_HEADPHONES_INIT_NOISE_CONTROL) != 0u && state.mSupport.contains(
-            t1::FunctionType::MODE_NC_ASM_NOISE_CANCELLING_DUAL_AMBIENT_SOUND_MODE_LEVEL_ADJUSTMENT_NOISE_ADAPTATION))
+        else if ((flags & MDR_HEADPHONES_INIT_NOISE_CONTROL) != 0u &&
+                 state.mSupport.contains(
+                     t1::FunctionType::
+                         MODE_NC_ASM_NOISE_CANCELLING_DUAL_AMBIENT_SOUND_MODE_LEVEL_ADJUSTMENT_NOISE_ADAPTATION))
         {
-            SendCommandACK(t1::NcAsmGetParam,
-                           { .inquiredType = t1::NcAsmInquiredType::MODE_NC_ASM_DUAL_NC_MODE_SWITCH_AND_ASM_SEAMLESS_NA});
+            SendCommandACK(
+                t1::NcAsmGetParam,
+                {.inquiredType = t1::NcAsmInquiredType::MODE_NC_ASM_DUAL_NC_MODE_SWITCH_AND_ASM_SEAMLESS_NA});
         }
         else if ((flags & MDR_HEADPHONES_INIT_NOISE_CONTROL) != 0u &&
                  state.mSupport.contains(t1::FunctionType::AMBIENT_SOUND_MODE_LEVEL_ADJUSTMENT))
         {
-            SendCommandACK(t1::NcAsmGetParam, { .inquiredType = t1::NcAsmInquiredType::ASM_SEAMLESS});
+            SendCommandACK(t1::NcAsmGetParam, {.inquiredType = t1::NcAsmInquiredType::ASM_SEAMLESS});
         }
 
         if ((flags & MDR_HEADPHONES_INIT_PERIPHERALS) != 0u)
@@ -140,37 +128,32 @@ namespace mdr
             /* Pairing Management */
             constexpr t2::FunctionType kPairingFunctions[] = {
                 t2::FunctionType::PAIRING_DEVICE_MANAGEMENT_WITH_BLUETOOTH_CLASS_OF_DEVICE_CLASSIC_BT,
-                t2::FunctionType::PAIRING_DEVICE_MANAGEMENT_WITH_BLUETOOTH_CLASS_OF_DEVICE_CLASSIC_LE
-            };
+                t2::FunctionType::PAIRING_DEVICE_MANAGEMENT_WITH_BLUETOOTH_CLASS_OF_DEVICE_CLASSIC_LE};
             if (std::any_of(std::begin(kPairingFunctions), std::end(kPairingFunctions),
                             [&](auto x) { return state.mSupport.contains(x); }))
             {
                 /* Pairing Mode */
-                SendCommandACK(t2::PeripheralGetStatus,
-                               {.inquiredType = t2::PeripheralInquiredType::
-                               PAIRING_DEVICE_MANAGEMENT_WITH_BLUETOOTH_CLASS_OF_DEVICE
-                               });
+                SendCommandACK(
+                    t2::PeripheralGetStatus,
+                    {.inquiredType =
+                         t2::PeripheralInquiredType::PAIRING_DEVICE_MANAGEMENT_WITH_BLUETOOTH_CLASS_OF_DEVICE});
 
                 /* Connected Devices */
-                SendCommandACK(t2::PeripheralGetParam,
-                               {.inquiredType = t2::PeripheralInquiredType::
-                               PAIRING_DEVICE_MANAGEMENT_WITH_BLUETOOTH_CLASS_OF_DEVICE
-                               });
+                SendCommandACK(
+                    t2::PeripheralGetParam,
+                    {.inquiredType =
+                         t2::PeripheralInquiredType::PAIRING_DEVICE_MANAGEMENT_WITH_BLUETOOTH_CLASS_OF_DEVICE});
             }
 
             if (state.mSupport.contains(t2::FunctionType::PAIRING_DEVICE_MANAGEMENT_CLASSIC_BT))
             {
                 /* Pairing Mode */
                 SendCommandACK(t2::PeripheralGetStatus,
-                               {.inquiredType = t2::PeripheralInquiredType::
-                               PAIRING_DEVICE_MANAGEMENT_CLASSIC_BT
-                               });
+                               {.inquiredType = t2::PeripheralInquiredType::PAIRING_DEVICE_MANAGEMENT_CLASSIC_BT});
 
                 /* Connected Devices */
                 SendCommandACK(t2::PeripheralGetParam,
-                               {.inquiredType = t2::PeripheralInquiredType::
-                               PAIRING_DEVICE_MANAGEMENT_CLASSIC_BT
-                               });
+                               {.inquiredType = t2::PeripheralInquiredType::PAIRING_DEVICE_MANAGEMENT_CLASSIC_BT});
             }
 
             /* Source Switch Control */
@@ -193,37 +176,49 @@ namespace mdr
         if ((flags & MDR_HEADPHONES_INIT_LISTENING_MODE) != 0u &&
             state.mSupport.contains(t1::FunctionType::LISTENING_OPTION))
         {
-            if (state.mSupport.containsBGMMode())
-                SendCommandACK(t1::AudioGetParam, {.type = t1::AudioInquiredType::BGM_MODE_AND_ERRORCODE});
+            state.mBGMModeStatus = {}, state.mUpmixCinemaStatus = {}, state.mVoiceContentsStatus = {},
+            state.mSoundLeakageReductionStatus = {};
+            t1::AudioInquiredType types[4]{};
+            size_t count = 0;
+            if (state.bgmModeInquiredType(types[count]))
+                ++count;
             if (state.mSupport.contains(t1::FunctionType::UPMIX_CINEMA))
-                SendCommandACK(t1::AudioGetParam, {.type = t1::AudioInquiredType::UPMIX_CINEMA});
+                types[count++] = t1::AudioInquiredType::UPMIX_CINEMA;
             if (state.mSupport.contains(t1::FunctionType::VOICE_CONTENTS))
-                SendCommandACK(t1::AudioGetParam, {.type = t1::AudioInquiredType::VOICE_CONTENTS});
+                types[count++] = t1::AudioInquiredType::VOICE_CONTENTS;
             if (state.mSupport.contains(t1::FunctionType::SOUND_LEAKAGE_REDUCTION))
-                SendCommandACK(t1::AudioGetParam, {.type = t1::AudioInquiredType::SOUND_LEAKAGE_REDUCTION});
+                types[count++] = t1::AudioInquiredType::SOUND_LEAKAGE_REDUCTION;
+            for (size_t i = 0; i < count; ++i)
+                SendCommandACK(t1::AudioGetCapability, {.type = types[i]});
+            for (size_t i = 0; i < count; ++i)
+            {
+                SendCommandACK(t1::AudioGetParam, {.type = types[i]});
+                SendCommandACK(t1::AudioGetStatus, {.type = types[i]});
+            }
         }
 
         /* Equalizer */
         if ((flags & MDR_HEADPHONES_INIT_EQUALIZER) != 0u && state.mSupport.containsEqualizer())
         {
             t1::EqEbbInquiredType eqType{};
-            if (EqPresetInquiredType(state, eqType))
-                SendCommandACK(t1::EqEbbGetCapabilityLanguage, {
-                               .eqEbbInquiredType = eqType,
-                               .language = t1::DisplayLanguage::ENGLISH
-                               });
+            if (state.eqPresetInquiredType(eqType))
+                SendCommandACK(t1::EqEbbGetCapabilityLanguage,
+                               {.eqEbbInquiredType = eqType, .language = t1::DisplayLanguage::ENGLISH});
+            SendCommandACK(t1::EqEbbGetExtendedInfo, {.type = t1::EqEbbInquiredType::PRESET_EQ});
             SendCommandACK(t1::EqEbbGetStatus, {.type = t1::EqEbbInquiredType::PRESET_EQ});
             SendCommandACK(t1::EqEbbGetParam);
         }
 
         /* Connection Quality */
-        if ((flags & MDR_HEADPHONES_INIT_CONNECTION) != 0u && state.mSupport.contains(
-            t1::FunctionType::CONNECTION_MODE_SOUND_QUALITY_CONNECTION_QUALITY))
-            SendCommandACK(t1::AudioGetParam, {.type = t1::AudioInquiredType::CONNECTION_MODE});
+        if ((flags & MDR_HEADPHONES_INIT_CONNECTION) != 0u)
+        {
+            t1::AudioInquiredType type{};
+            if (state.connectionModeInquiredType(type))
+                SendCommandACK(t1::AudioGetParam, {.type = type});
+        }
 
         /* DSEE */
-        if ((flags & MDR_HEADPHONES_INIT_DSEE) != 0u &&
-            state.mSupport.contains(t1::FunctionType::UPSCALING_AUTO_OFF))
+        if ((flags & MDR_HEADPHONES_INIT_DSEE) != 0u && state.mSupport.contains(t1::FunctionType::UPSCALING_AUTO_OFF))
         {
             SendCommandACK(t1::AudioGetStatus, {.type = t1::AudioInquiredType::UPSCALING});
             SendCommandACK(t1::AudioGetParam, {.type = t1::AudioInquiredType::UPSCALING});
@@ -233,35 +228,50 @@ namespace mdr
         if ((flags & MDR_HEADPHONES_INIT_ASSIGNABLE_CONTROLS) != 0u)
         {
             t1::SystemInquiredType assignableType{};
-            if (AssignableSettingsInquiredType(state, assignableType))
+            if (state.assignableSettingsInquiredType(assignableType))
                 SendCommandACK(t1::SystemGetParam, {.type = assignableType});
+        }
+
+        /* Voice Assistant */
+        if ((flags & MDR_HEADPHONES_INIT_VOICE_ASSISTANT) != 0u &&
+            state.mSupport.contains(t1::FunctionType::VOICE_ASSISTANT_SETTINGS))
+        {
+            state.mVoiceAssistantKeyType = t1::VoiceAssistantKeyType::OUT_OF_RANGE;
+            state.mVoiceAssistants.clear();
+            state.mVoiceAssistantAvailable = true;
+            constexpr auto kType = t1::SystemInquiredType::VOICE_ASSISTANT_SETTINGS;
+            SendCommandACK(t1::SystemGetCapability, {.type = kType});
+            SendCommandACK(t1::SystemGetStatus, {.type = kType});
+            SendCommandACK(t1::SystemGetParam, {.type = kType});
         }
 
         /* NC/AMB Toggle */
         if ((flags & MDR_HEADPHONES_INIT_NOISE_CONTROL) != 0u &&
             state.mSupport.contains(t1::FunctionType::AMBIENT_SOUND_CONTROL_MODE_SELECT))
-            SendCommandACK(t1::NcAsmGetParam, {.inquiredType = t1::NcAsmInquiredType::NC_AMB_TOGGLE });
+            SendCommandACK(t1::NcAsmGetParam, {.inquiredType = t1::NcAsmInquiredType::NC_AMB_TOGGLE});
 
         if ((flags & MDR_HEADPHONES_INIT_POWER) != 0u)
         {
             /* Head Gesture */
             if (state.mSupport.contains(t1::FunctionType::HEAD_GESTURE_ON_OFF_TRAINING))
-                SendCommandACK(t1::SystemGetParam, {.type = t1::SystemInquiredType::HEAD_GESTURE_ON_OFF });
+                SendCommandACK(t1::SystemGetParam, {.type = t1::SystemInquiredType::HEAD_GESTURE_ON_OFF});
 
             /* Auto Power Off */
             if (state.mSupport.contains(t1::FunctionType::AUTO_POWER_OFF))
             {
+                SendCommandACK(t1::PowerGetCapability, {.type = t1::PowerInquiredType::AUTO_POWER_OFF});
                 SendCommandACK(t1::PowerGetParam, {.type = t1::PowerInquiredType::AUTO_POWER_OFF});
             }
-            else if (state.mSupport.contains(t1::FunctionType::AUTO_POWER_OFF_WITH_WEARING_DETECTION))
+            if (state.mSupport.contains(t1::FunctionType::AUTO_POWER_OFF_WITH_WEARING_DETECTION))
             {
-                SendCommandACK(t1::PowerGetParam,
+                SendCommandACK(t1::PowerGetCapability,
                                {.type = t1::PowerInquiredType::AUTO_POWER_OFF_WEARING_DETECTION});
+                SendCommandACK(t1::PowerGetParam, {.type = t1::PowerInquiredType::AUTO_POWER_OFF_WEARING_DETECTION});
             }
 
             /* Pause when headphones are removed */
             if (state.mSupport.contains(t1::FunctionType::PLAYBACK_CONTROL_BY_WEARING_REMOVING_HEADPHONE_ON_OFF))
-                SendCommandACK(t1::SystemGetParam, {.type = t1::SystemInquiredType::PLAYBACK_CONTROL_BY_WEARING });
+                SendCommandACK(t1::SystemGetParam, {.type = t1::SystemInquiredType::PLAYBACK_CONTROL_BY_WEARING});
         }
 
         /* Wearing status (proximity sensor) */
@@ -272,11 +282,9 @@ namespace mdr
         if ((flags & MDR_HEADPHONES_INIT_VOICE_GUIDANCE) != 0u && state.mSupport.containsVoiceGuidance())
         {
             /* Enabled */
-            SendCommandACK(t2::VoiceGuidanceGetParam,
-                           {
-                           .inquiredType = t2::VoiceGuidanceInquiredType::
-                           MTK_TRANSFER_WO_DISCONNECTION_SUPPORT_LANGUAGE_SWITCH
-                           });
+            SendCommandACK(
+                t2::VoiceGuidanceGetParam,
+                {.inquiredType = t2::VoiceGuidanceInquiredType::MTK_TRANSFER_WO_DISCONNECTION_SUPPORT_LANGUAGE_SWITCH});
 
             /* Volume */
             if (state.mSupport.containsVoiceGuidanceVolume())
@@ -286,13 +294,9 @@ namespace mdr
         /* Operation logs (NC, play/pause, etc) */
         if ((flags & MDR_HEADPHONES_INIT_LOG) != 0u)
         {
-            SendCommandACK(
-                t1::SetLogStatusTimeSeriesOperationLog,
-                {
-                    .type = t1::LogInquiredType::TIME_SERIES_OPERATIONLOG_NOTIFIER,
-                    .enableDisable = EnableDisable::ENABLE
-                }
-            );
+            SendCommandACK(t1::SetLogStatusTimeSeriesOperationLog,
+                           {.type = t1::LogInquiredType::TIME_SERIES_OPERATIONLOG_NOTIFIER,
+                            .enableDisable = EnableDisable::ENABLE});
         }
 
         mInitFlags |= flags;
@@ -405,19 +409,20 @@ namespace mdr
         {
             using namespace t1;
             if (state.mSupport.contains(
-                FunctionType::MODE_NC_ASM_NOISE_CANCELLING_DUAL_AMBIENT_SOUND_MODE_LEVEL_ADJUSTMENT_NOISE_ADAPTATION))
+                    FunctionType::
+                        MODE_NC_ASM_NOISE_CANCELLING_DUAL_AMBIENT_SOUND_MODE_LEVEL_ADJUSTMENT_NOISE_ADAPTATION))
             {
                 NcAsmSetParamModeNcDualModeSwitchAsmSeamlessNa res;
                 res.command = Command::NCASM_SET_PARAM;
-                res.valueChangeStatus = state.mNcAsmChangingAsmLevel.mSubmitted
-                    ? ValueChangeStatus::UNDER_CHANGING : ValueChangeStatus::CHANGED;
+                res.valueChangeStatus = state.mNcAsmChangingAsmLevel.mSubmitted ? ValueChangeStatus::UNDER_CHANGING
+                                                                                : ValueChangeStatus::CHANGED;
                 res.ncAsmTotalEffect = state.mNcAsmEnabled.mSubmitted ? NcAsmOnOffValue::ON : NcAsmOnOffValue::OFF;
                 res.ncAsmMode = state.mNcAsmMode.mSubmitted;
-                res.ambientSoundMode = state.mNcAsmFocusOnVoice.mSubmitted
-                    ? AmbientSoundMode::VOICE : AmbientSoundMode::NORMAL;
+                res.ambientSoundMode =
+                    state.mNcAsmFocusOnVoice.mSubmitted ? AmbientSoundMode::VOICE : AmbientSoundMode::NORMAL;
                 res.ambientSoundLevelValue = state.mNcAsmAmbientLevel.mSubmitted;
-                res.ncAsmOnOffValue = state.mNcAsmAutoAsmEnabled.mSubmitted
-                    ? NcAsmOnOffValue::ON : NcAsmOnOffValue::OFF;
+                res.ncAsmOnOffValue =
+                    state.mNcAsmAutoAsmEnabled.mSubmitted ? NcAsmOnOffValue::ON : NcAsmOnOffValue::OFF;
                 res.noiseAdaptiveSensitivitySettings = state.mNcAsmNoiseAdaptiveSensitivity.mSubmitted;
                 SendCommandACK(NcAsmSetParamModeNcDualModeSwitchAsmSeamlessNa, res);
             }
@@ -425,11 +430,11 @@ namespace mdr
             {
                 NcAsmSetParamAsmSeamless res;
                 res.command = Command::NCASM_SET_PARAM;
-                res.valueChangeStatus = state.mNcAsmChangingAsmLevel.mSubmitted
-                    ? ValueChangeStatus::UNDER_CHANGING : ValueChangeStatus::CHANGED;
+                res.valueChangeStatus = state.mNcAsmChangingAsmLevel.mSubmitted ? ValueChangeStatus::UNDER_CHANGING
+                                                                                : ValueChangeStatus::CHANGED;
                 res.ncAsmTotalEffect = state.mNcAsmEnabled.mSubmitted ? NcAsmOnOffValue::ON : NcAsmOnOffValue::OFF;
-                res.ambientSoundMode = state.mNcAsmFocusOnVoice.mSubmitted
-                    ? AmbientSoundMode::VOICE : AmbientSoundMode::NORMAL;
+                res.ambientSoundMode =
+                    state.mNcAsmFocusOnVoice.mSubmitted ? AmbientSoundMode::VOICE : AmbientSoundMode::NORMAL;
                 res.ambientSoundLevelValue = state.mNcAsmAmbientLevel.mSubmitted;
                 SendCommandACK(NcAsmSetParamAsmSeamless, res);
             }
@@ -437,18 +442,18 @@ namespace mdr
             {
                 NcAsmSetParamModeNcDualModeSwitchAsmSeamless res;
                 res.command = Command::NCASM_SET_PARAM;
-                res.valueChangeStatus = state.mNcAsmChangingAsmLevel.mSubmitted
-                    ? ValueChangeStatus::UNDER_CHANGING : ValueChangeStatus::CHANGED;
+                res.valueChangeStatus = state.mNcAsmChangingAsmLevel.mSubmitted ? ValueChangeStatus::UNDER_CHANGING
+                                                                                : ValueChangeStatus::CHANGED;
                 res.ncAsmTotalEffect = state.mNcAsmEnabled.mSubmitted ? NcAsmOnOffValue::ON : NcAsmOnOffValue::OFF;
                 res.ncAsmMode = state.mNcAsmMode.mSubmitted;
-                res.ambientSoundMode = state.mNcAsmFocusOnVoice.mSubmitted
-                    ? AmbientSoundMode::VOICE : AmbientSoundMode::NORMAL;
+                res.ambientSoundMode =
+                    state.mNcAsmFocusOnVoice.mSubmitted ? AmbientSoundMode::VOICE : AmbientSoundMode::NORMAL;
                 res.ambientSoundLevelValue = state.mNcAsmAmbientLevel.mSubmitted;
                 SendCommandACK(NcAsmSetParamModeNcDualModeSwitchAsmSeamless, res);
             }
             state.mNcAsmAmbientLevel.commit(), state.mNcAsmChangingAsmLevel.commit(), state.mNcAsmEnabled.commit(),
-            state.mNcAsmMode.commit(), state.mNcAsmFocusOnVoice.commit(), state.mNcAsmAutoAsmEnabled.commit(),
-            state.mNcAsmNoiseAdaptiveSensitivity.commit();
+                state.mNcAsmMode.commit(), state.mNcAsmFocusOnVoice.commit(), state.mNcAsmAutoAsmEnabled.commit(),
+                state.mNcAsmNoiseAdaptiveSensitivity.commit();
         }
 
         /* NC/AMB Mode */
@@ -525,13 +530,10 @@ namespace mdr
         {
             using namespace t2;
             PeripheralInquiredType type = PeripheralInquiredType::PAIRING_DEVICE_MANAGEMENT_CLASSIC_BT;
-            if (
+            if (state.mSupport.contains(
+                    t2::FunctionType::PAIRING_DEVICE_MANAGEMENT_WITH_BLUETOOTH_CLASS_OF_DEVICE_CLASSIC_BT) ||
                 state.mSupport.contains(
-                    t2::FunctionType::PAIRING_DEVICE_MANAGEMENT_WITH_BLUETOOTH_CLASS_OF_DEVICE_CLASSIC_BT)
-                ||
-                state.mSupport.contains(
-                    t2::FunctionType::PAIRING_DEVICE_MANAGEMENT_WITH_BLUETOOTH_CLASS_OF_DEVICE_CLASSIC_LE)
-            )
+                    t2::FunctionType::PAIRING_DEVICE_MANAGEMENT_WITH_BLUETOOTH_CLASS_OF_DEVICE_CLASSIC_LE))
             {
                 type = PeripheralInquiredType::PAIRING_DEVICE_MANAGEMENT_WITH_BLUETOOTH_CLASS_OF_DEVICE;
             }
@@ -578,7 +580,7 @@ namespace mdr
                 }
                 state.mPairedDeviceUnpairMac.commit();
             }
-        
+
 
             /* Pairing Mode */
             if (state.mPairingMode.pending())
@@ -586,9 +588,8 @@ namespace mdr
                 using namespace t2;
                 PeripheralSetStatusParingDeviceManagementCommon res;
                 res.inquiredType = type;
-                res.btMode = state.mPairingMode.mSubmitted
-                    ? PeripheralBluetoothMode::INQUIRY_SCAN_MODE
-                    : PeripheralBluetoothMode::NORMAL_MODE;
+                res.btMode = state.mPairingMode.mSubmitted ? PeripheralBluetoothMode::INQUIRY_SCAN_MODE
+                                                           : PeripheralBluetoothMode::NORMAL_MODE;
                 res.enableDisableStatus = EnableDisable::ENABLE;
                 SendCommandACK(PeripheralSetStatusParingDeviceManagementCommon, res);
                 state.mPairingMode.commit();
@@ -604,9 +605,7 @@ namespace mdr
                 SystemSetParamSmartTalking res;
                 res.command = Command::SYSTEM_SET_PARAM;
                 res.type = SystemInquiredType::SMART_TALKING_MODE_TYPE2;
-                res.onOffValue = state.mSpeakToChatEnabled.mSubmitted
-                    ? OnOffSettingValue::ON
-                    : OnOffSettingValue::OFF;
+                res.onOffValue = state.mSpeakToChatEnabled.mSubmitted ? OnOffSettingValue::ON : OnOffSettingValue::OFF;
                 res.previewModeOnOffValue = OnOffSettingValue::OFF;
                 SendCommandACK(SystemSetParamSmartTalking, res);
             }
@@ -627,68 +626,120 @@ namespace mdr
             state.mSpeakToChatDetectSensitivity.commit(), state.mSpeakToModeOutTime.commit();
         }
 
-        /* Listening Mode */
-        const bool bgmPending = state.mBGMModeEnabled.pending() || state.mBGMModeRoomSize.pending();
-        const bool cinemaPending = state.mUpmixCinemaEnabled.pending();
-        const bool voiceContentsPending = state.mVoiceContentsEnabled.pending();
-        const bool soundLeakageReductionPending = state.mSoundLeakageReductionEnabled.pending();
-        if (bgmPending || cinemaPending || voiceContentsPending || soundLeakageReductionPending)
+        /* Voice Assistant */
+        if (state.mVoiceAssistant.pending())
         {
             using namespace t1;
-            const bool grouped = state.mSupport.contains(FunctionType::LISTENING_OPTION);
-
-            for (int activating = 0; activating < 2; ++activating)
+            const auto assistant = state.mVoiceAssistant.mSubmitted;
+            AudioExclusiveFunctionType function{};
+            if (state.mVoiceAssistantAvailable && VoiceAssistantExclusiveFunction(assistant, function))
             {
-                if (bgmPending && state.mBGMModeEnabled.mSubmitted == (activating != 0) &&
-                    grouped && state.mSupport.containsBGMMode())
+                // Re-read every mode that can exclude it: a stale "off" could leave a voice UI over background music.
+                auto modes = state.listeningModes();
+                for (auto& mode : modes)
                 {
-                    AudioSetParamBGMMode res;
-                    res.command = Command::AUDIO_SET_PARAM;
-                    res.type = AudioInquiredType::BGM_MODE_AND_ERRORCODE;
-                    res.onOffSettingValue = state.mBGMModeEnabled.mSubmitted
-                        ? OnOffSettingValue::ON
-                        : OnOffSettingValue::OFF;
-                    res.targetRoomSize = state.mBGMModeRoomSize.mSubmitted;
-                    SendCommandACK(AudioSetParamBGMMode, res);
-                }
-                if (cinemaPending && state.mUpmixCinemaEnabled.mSubmitted == (activating != 0) &&
-                    grouped && state.mSupport.contains(FunctionType::UPMIX_CINEMA))
-                {
-                    AudioSetParamUpmixCinema res;
-                    res.command = Command::AUDIO_SET_PARAM;
-                    res.onOffSettingValue = state.mUpmixCinemaEnabled.mSubmitted
-                        ? OnOffSettingValue::ON
-                        : OnOffSettingValue::OFF;
-                    SendCommandACK(AudioSetParamUpmixCinema, res);
-                }
-                if (voiceContentsPending && state.mVoiceContentsEnabled.mSubmitted == (activating != 0) &&
-                    grouped && state.mSupport.contains(FunctionType::VOICE_CONTENTS))
-                {
-                    AudioSetParamVoiceContents res;
-                    res.onOffSettingValue = state.mVoiceContentsEnabled.mSubmitted
-                        ? OnOffSettingValue::ON
-                        : OnOffSettingValue::OFF;
-                    SendCommandACK(AudioSetParamVoiceContents, res);
-                }
-                if (soundLeakageReductionPending &&
-                    state.mSoundLeakageReductionEnabled.mSubmitted == (activating != 0) &&
-                    grouped && state.mSupport.contains(FunctionType::SOUND_LEAKAGE_REDUCTION))
-                {
-                    AudioSetParamSoundLeakageReduction res;
-                    res.onOffSettingValue = state.mSoundLeakageReductionEnabled.mSubmitted
-                        ? OnOffSettingValue::ON
-                        : OnOffSettingValue::OFF;
-                    SendCommandACK(AudioSetParamSoundLeakageReduction, res);
+                    const auto& exclusive = mode.status->exclusive;
+                    if (!mode.supported ||
+                        (mode.enabled != &state.mBGMModeEnabled &&
+                         std::find(exclusive.begin(), exclusive.end(), function) == exclusive.end()))
+                        continue;
+                    state.mAwaitedListeningReply = mode.type;
+                    int replyResult = MDR_RESULT_OK;
+                    SendCommandAwaitResult(AudioGetParam, AWAIT_LISTENING_REPLY, replyResult, {.type = mode.type});
+                    state.mAwaitedListeningReply = AudioInquiredType::OUT_OF_RANGE;
+                    if (replyResult != MDR_RESULT_OK)
+                        MDR_LOG("No listening setting reply ({}), using the last report", replyResult);
                 }
             }
-            state.mBGMModeEnabled.commit();
+            // Re-checked: the device may have locked the setting since it was staged.
+            const bool send = state.mSupport.contains(FunctionType::VOICE_ASSISTANT_SETTINGS) &&
+                state.mVoiceAssistantAvailable && !state.voiceAssistantExcluded(assistant);
+            if (send)
+                SendCommandACK(SystemSetParamVoiceAssistantSettings, {.voiceAssistant = assistant});
+            else
+                MDR_LOG("Device refuses voice assistant {}, not sending", assistant);
+            state.mVoiceAssistant.commit();
+            if (!send)
+                state.mVoiceAssistant.overwrite(state.mVoiceAssistant.mCurrent);
+        }
+
+        /* Listening Mode */
+        if (state.mBGMModeEnabled.pending() || state.mBGMModeRoomSize.pending() ||
+            state.mUpmixCinemaEnabled.pending() || state.mVoiceContentsEnabled.pending() ||
+            state.mSoundLeakageReductionEnabled.pending())
+        {
+            using namespace t1;
+            auto modes = state.listeningModes();
+            int target = -1;
+            for (int i = 0; i < 4 && target < 0; ++i)
+                if (modes[i].supported && modes[i].enabled->mSubmitted)
+                    target = i;
+            const bool roomChanged =
+                target == 0 && state.mBGMModeRoomSize.mSubmitted != state.mBGMModeRoomSize.mCurrent;
+            if (target >= 0 && modes[target].enabled->mCurrent && !roomChanged)
+                target = -1; // Already on
+
+            bool refused = false;
+            if (target >= 0)
+            {
+                // Ask right before switching on: a stale "available" can reboot the device (#76).
+                state.mAwaitedListeningReply = modes[target].type;
+                int statusResult = MDR_RESULT_OK;
+                SendCommandAwaitResult(AudioGetStatus, AWAIT_LISTENING_REPLY, statusResult,
+                                       {.type = modes[target].type});
+                state.mAwaitedListeningReply = AudioInquiredType::OUT_OF_RANGE;
+                if (statusResult != MDR_RESULT_OK)
+                    MDR_LOG("No listening status reply ({}), using the last report", statusResult);
+                refused = !modes[target].status->available;
+                if (refused)
+                    MDR_LOG("Device refuses listening mode {}, not sending", modes[target].type);
+            }
+
+            // Off first, and only what the device reports on; then the target.
+            int actions[5]{};
+            bool actionOn[5]{};
+            int actionCount = 0;
+            for (int i = 0; i < 4; ++i)
+                if (modes[i].supported && !modes[i].enabled->mSubmitted && modes[i].enabled->mCurrent)
+                    actions[actionCount] = i, actionOn[actionCount++] = false;
+            if (target >= 0)
+                actions[actionCount] = target, actionOn[actionCount++] = true;
+            bool sent = false;
+            for (int a = 0; a < actionCount && !refused; ++a)
+            {
+                const auto value = actionOn[a] ? OnOffSettingValue::ON : OnOffSettingValue::OFF;
+                switch (actions[a])
+                {
+                case 0:
+                    SendCommandACK(AudioSetParamBGMMode,
+                                   {.type = modes[0].type,
+                                    .onOffSettingValue = value,
+                                    .targetRoomSize = state.mBGMModeRoomSize.mSubmitted});
+                    break;
+                case 1:
+                    SendCommandACK(AudioSetParamUpmixCinema, {.onOffSettingValue = value});
+                    break;
+                case 2:
+                    SendCommandACK(AudioSetParamVoiceContents, {.onOffSettingValue = value});
+                    break;
+                default:
+                    SendCommandACK(AudioSetParamSoundLeakageReduction, {.onOffSettingValue = value});
+                    break;
+                }
+                sent = true;
+            }
+            for (auto& mode : modes)
+            {
+                mode.enabled->commit();
+                if (refused)
+                    mode.enabled->overwrite(mode.enabled->mCurrent);
+            }
             state.mBGMModeRoomSize.commit();
-            state.mUpmixCinemaEnabled.commit();
-            state.mVoiceContentsEnabled.commit();
-            state.mSoundLeakageReductionEnabled.commit();
-            if (state.mSupport.containsEqualizer())
+            if (refused)
+                state.mBGMModeRoomSize.overwrite(state.mBGMModeRoomSize.mCurrent);
+            if (sent && state.mSupport.containsEqualizer())
                 SendCommandACK(EqEbbGetStatus, {.type = EqEbbInquiredType::PRESET_EQ});
-            if (state.mSupport.contains(FunctionType::UPSCALING_AUTO_OFF))
+            if (sent && state.mSupport.contains(FunctionType::UPSCALING_AUTO_OFF))
                 SendCommandACK(AudioGetStatus, {.type = AudioInquiredType::UPSCALING});
         }
 
@@ -712,40 +763,24 @@ namespace mdr
             res.command = Command::EQEBB_SET_PARAM;
             res.type = EqEbbInquiredType::PRESET_EQ;
             res.parameter.presetId = state.mEqPresetId.mSubmitted;
-            int eqBands = state.mEqConfig.mSubmitted.size(), eqOffset = 0;
-            if (eqBands == 0)
+            const auto& bands = state.mEqConfig.mSubmitted;
+            if (bands.empty())
             {
                 state.mEqConfig.commit(), state.mEqClearBass.commit();
             }
             else
             {
-                auto& bands = state.mEqConfig.mSubmitted;
-                if (eqBands == 5)
-                {
-                    res.parameter.bandSteps.value = Vector<UInt8>{{
-                        static_cast<UInt8>(state.mEqClearBass.mSubmitted + 10),
-                        static_cast<UInt8>(bands[0] + 10),
-                        static_cast<UInt8>(bands[1] + 10),
-                        static_cast<UInt8>(bands[2] + 10),
-                        static_cast<UInt8>(bands[3] + 10),
-                        static_cast<UInt8>(bands[4] + 10),
-                    }};
-                }
-                else if (eqBands == 10)
-                    res.parameter.bandSteps.value = Vector<UInt8>{{
-                        static_cast<UInt8>(bands[0] + 6),
-                        static_cast<UInt8>(bands[1] + 6),
-                        static_cast<UInt8>(bands[2] + 6),
-                        static_cast<UInt8>(bands[3] + 6),
-                        static_cast<UInt8>(bands[4] + 6),
-                        static_cast<UInt8>(bands[5] + 6),
-                        static_cast<UInt8>(bands[6] + 6),
-                        static_cast<UInt8>(bands[7] + 6),
-                        static_cast<UInt8>(bands[8] + 6),
-                        static_cast<UInt8>(bands[9] + 6),
-                    }};
-                else
-                    co_return SetLastError(MDR_RESULT_ERROR_INVALID_ARGUMENT, "mEqConfig size must be 0, 5, or 10");
+                // See also @ref ApplyEqBandSteps
+                const bool clearBass = state.EqClearBassInRaw(bands.size());
+                const size_t rawBands = bands.size() + (clearBass ? 1 : 0);
+                const int offset = state.EqStepOffset(rawBands);
+                Vector<UInt8> steps;
+                steps.reserve(rawBands);
+                if (clearBass)
+                    steps.push_back(static_cast<UInt8>(state.mEqClearBass.mSubmitted + offset));
+                for (const int band : bands)
+                    steps.push_back(static_cast<UInt8>(band + offset));
+                res.parameter.bandSteps.value = std::move(steps);
                 SendCommandACK(EqEbbSetParamEq, res);
                 state.mEqConfig.commit();
                 state.mEqClearBass.commit();
@@ -758,14 +793,25 @@ namespace mdr
         if (state.mAudioPriorityMode.pending())
         {
             using namespace t1;
-            if (state.mSupport.contains(FunctionType::CONNECTION_MODE_SOUND_QUALITY_CONNECTION_QUALITY))
+            AudioInquiredType type{};
+            if (state.connectionModeInquiredType(type))
             {
-                AudioSetParamConnection res;
-                res.command = Command::AUDIO_SET_PARAM;
-                // The struct defaults to CONNECTION_MODE_CLASSIC_AUDIO_LE_AUDIO.
-                res.type = AudioInquiredType::CONNECTION_MODE;
-                res.settingValue = state.mAudioPriorityMode.mSubmitted;
-                SendCommandACK(AudioSetParamConnection, res);
+                if (type == AudioInquiredType::CONNECTION_MODE_CLASSIC_AUDIO_LE_AUDIO)
+                {
+                    AudioSetParamConnectionModeClassicAudioLeAudio res;
+                    res.type = type;
+                    res.settingValue = state.mAudioPriorityMode.mSubmitted;
+                    // TODO @mos9527: What's value2?
+                    res.value2 = EnableDisable::DISABLE;
+                    SendCommandACK(AudioSetParamConnectionModeClassicAudioLeAudio, res);
+                }
+                else
+                {
+                    AudioSetParamConnection res;
+                    res.type = type;
+                    res.settingValue = state.mAudioPriorityMode.mSubmitted;
+                    SendCommandACK(AudioSetParamConnection, res);
+                }
             }
             state.mAudioPriorityMode.commit();
         }
@@ -779,8 +825,8 @@ namespace mdr
                 AudioSetParamUpscaling res;
                 res.command = Command::AUDIO_SET_PARAM;
                 res.type = AudioInquiredType::UPSCALING;
-                res.settingValue = state.mUpscalingEnabled.mSubmitted
-                    ? UpscalingTypeAutoOff::AUTO : UpscalingTypeAutoOff::OFF;
+                res.settingValue =
+                    state.mUpscalingEnabled.mSubmitted ? UpscalingTypeAutoOff::AUTO : UpscalingTypeAutoOff::OFF;
                 SendCommandACK(AudioSetParamUpscaling, res);
             }
             state.mUpscalingEnabled.commit();
@@ -791,7 +837,7 @@ namespace mdr
         {
             using namespace t1;
             SystemInquiredType type{};
-            if (AssignableSettingsInquiredType(state, type))
+            if (state.assignableSettingsInquiredType(type))
             {
                 if (type == SystemInquiredType::ASSIGNABLE_SETTINGS_WITH_LIMITATION)
                 {
@@ -818,9 +864,8 @@ namespace mdr
                 SystemSetParamCommon res;
                 res.command = Command::SYSTEM_SET_PARAM;
                 res.type = SystemInquiredType::HEAD_GESTURE_ON_OFF;
-                res.settingValue = state.mHeadGestureEnabled.mSubmitted
-                    ? OnOffSettingValue::ON
-                    : OnOffSettingValue::OFF;
+                res.settingValue =
+                    state.mHeadGestureEnabled.mSubmitted ? OnOffSettingValue::ON : OnOffSettingValue::OFF;
                 SendCommandACK(SystemSetParamCommon, res);
             }
             state.mHeadGestureEnabled.commit();
@@ -863,9 +908,7 @@ namespace mdr
                 SystemSetParamCommon res;
                 res.command = Command::SYSTEM_SET_PARAM;
                 res.type = SystemInquiredType::PLAYBACK_CONTROL_BY_WEARING;
-                res.settingValue = state.mAutoPauseEnabled.mSubmitted
-                    ? OnOffSettingValue::ON
-                    : OnOffSettingValue::OFF;
+                res.settingValue = state.mAutoPauseEnabled.mSubmitted ? OnOffSettingValue::ON : OnOffSettingValue::OFF;
                 SendCommandACK(SystemSetParamCommon, res);
             }
             state.mAutoPauseEnabled.commit();
@@ -877,9 +920,7 @@ namespace mdr
             using namespace t2;
             VoiceGuidanceSetParamSettingMtk res;
             res.inquiredType = VoiceGuidanceInquiredType::MTK_TRANSFER_WO_DISCONNECTION_SUPPORT_LANGUAGE_SWITCH;
-            res.settingValue = state.mVoiceGuidanceEnabled.mSubmitted
-                ? OnOffSettingValue::ON
-                : OnOffSettingValue::OFF;
+            res.settingValue = state.mVoiceGuidanceEnabled.mSubmitted ? OnOffSettingValue::ON : OnOffSettingValue::OFF;
             SendCommandACK(VoiceGuidanceSetParamSettingMtk, res);
             state.mVoiceGuidanceEnabled.commit();
         }
@@ -888,7 +929,8 @@ namespace mdr
         if (state.mVoiceGuidanceVolume.pending())
         {
             if (state.mSupport.contains(
-                t2::FunctionType::VOICE_GUIDANCE_SETTING_MTK_TRANSFER_WITHOUT_DISCONNECTION_SUPPORT_LANGUAGE_SWITCH_AND_VOLUME_ADJUSTMENT))
+                    t2::FunctionType::
+                        VOICE_GUIDANCE_SETTING_MTK_TRANSFER_WITHOUT_DISCONNECTION_SUPPORT_LANGUAGE_SWITCH_AND_VOLUME_ADJUSTMENT))
             {
                 using namespace t2;
                 VoiceGuidanceSetParamVolume res;
@@ -903,53 +945,39 @@ namespace mdr
         /* General Settings */
         {
             using namespace t1;
-            if (state.mGsParamBool[0].pending())
+            static constexpr GsInquiredType kTypes[] = {
+                GsInquiredType::GENERAL_SETTING1, GsInquiredType::GENERAL_SETTING2, GsInquiredType::GENERAL_SETTING3,
+                GsInquiredType::GENERAL_SETTING4};
+            static constexpr FunctionType kFunctions[] = {
+                FunctionType::GENERAL_SETTING_1, FunctionType::GENERAL_SETTING_2, FunctionType::GENERAL_SETTING_3,
+                FunctionType::GENERAL_SETTING_4};
+            for (size_t i = 0; i < std::size(kTypes); ++i)
             {
-                if (state.mSupport.contains(FunctionType::GENERAL_SETTING_1))
+                const bool supported = state.mSupport.contains(kFunctions[i]);
+                if (state.mGsParamBool[i].pending())
                 {
-                    GsSetParamBoolean res;
-                    res.command = Command::GENERAL_SETTING_SET_PARAM;
-                    res.type = GsInquiredType::GENERAL_SETTING1;
-                    res.value = state.mGsParamBool[0].mSubmitted ? GsSettingValue::ON : GsSettingValue::OFF;
-                    SendCommandACK(GsSetParamBoolean, res);
+                    if (supported)
+                    {
+                        GsSetParamBoolean res;
+                        res.command = Command::GENERAL_SETTING_SET_PARAM;
+                        res.type = kTypes[i];
+                        res.value = state.mGsParamBool[i].mSubmitted ? GsSettingValue::ON : GsSettingValue::OFF;
+                        SendCommandACK(GsSetParamBoolean, res);
+                    }
+                    state.mGsParamBool[i].commit();
                 }
-                state.mGsParamBool[0].commit();
-            }
-            if (state.mGsParamBool[1].pending())
-            {
-                if (state.mSupport.contains(FunctionType::GENERAL_SETTING_2))
+                if (state.mGsParamList[i].pending())
                 {
-                    GsSetParamBoolean res;
-                    res.command = Command::GENERAL_SETTING_SET_PARAM;
-                    res.type = GsInquiredType::GENERAL_SETTING2;
-                    res.value = state.mGsParamBool[1].mSubmitted ? GsSettingValue::ON : GsSettingValue::OFF;
-                    SendCommandACK(GsSetParamBoolean, res);
+                    if (supported)
+                    {
+                        GsSetParamList res;
+                        res.command = Command::GENERAL_SETTING_SET_PARAM;
+                        res.type = kTypes[i];
+                        res.currentElementIndex = static_cast<UInt8>(state.mGsParamList[i].mSubmitted);
+                        SendCommandACK(GsSetParamList, res);
+                    }
+                    state.mGsParamList[i].commit();
                 }
-                state.mGsParamBool[1].commit();
-            }
-            if (state.mGsParamBool[2].pending())
-            {
-                if (state.mSupport.contains(FunctionType::GENERAL_SETTING_3))
-                {
-                    GsSetParamBoolean res;
-                    res.command = Command::GENERAL_SETTING_SET_PARAM;
-                    res.type = GsInquiredType::GENERAL_SETTING3;
-                    res.value = state.mGsParamBool[2].mSubmitted ? GsSettingValue::ON : GsSettingValue::OFF;
-                    SendCommandACK(GsSetParamBoolean, res);
-                }
-                state.mGsParamBool[2].commit();
-            }
-            if (state.mGsParamBool[3].pending())
-            {
-                if (state.mSupport.contains(FunctionType::GENERAL_SETTING_4))
-                {
-                    GsSetParamBoolean res;
-                    res.command = Command::GENERAL_SETTING_SET_PARAM;
-                    res.type = GsInquiredType::GENERAL_SETTING4;
-                    res.value = state.mGsParamBool[3].mSubmitted ? GsSettingValue::ON : GsSettingValue::OFF;
-                    SendCommandACK(GsSetParamBoolean, res);
-                }
-                state.mGsParamBool[3].commit();
             }
         }
 
@@ -962,9 +990,8 @@ namespace mdr
                 SafeListeningSetParamSL res;
                 res.inquiredType = SafeListeningInquiredType::SAFE_LISTENING_HBS_1;
                 res.previewMode = OnOffSettingValue::OFF;
-                res.safeListeningMode = state.mSafeListeningPreviewMode.mSubmitted
-                    ? OnOffSettingValue::ON
-                    : OnOffSettingValue::OFF;
+                res.safeListeningMode =
+                    state.mSafeListeningPreviewMode.mSubmitted ? OnOffSettingValue::ON : OnOffSettingValue::OFF;
                 SendCommandACK(SafeListeningSetParamSL, res);
             }
             else if (state.mSupport.contains(t2::FunctionType::SAFE_LISTENING_HBS_2))
@@ -972,9 +999,8 @@ namespace mdr
                 SafeListeningSetParamSL res;
                 res.inquiredType = SafeListeningInquiredType::SAFE_LISTENING_HBS_2;
                 res.previewMode = OnOffSettingValue::OFF;
-                res.safeListeningMode = state.mSafeListeningPreviewMode.mSubmitted
-                    ? OnOffSettingValue::ON
-                    : OnOffSettingValue::OFF;
+                res.safeListeningMode =
+                    state.mSafeListeningPreviewMode.mSubmitted ? OnOffSettingValue::ON : OnOffSettingValue::OFF;
                 SendCommandACK(SafeListeningSetParamSL, res);
             }
             else if (state.mSupport.contains(t2::FunctionType::SAFE_LISTENING_TWS_1))
@@ -982,9 +1008,8 @@ namespace mdr
                 SafeListeningSetParamSL res;
                 res.inquiredType = SafeListeningInquiredType::SAFE_LISTENING_TWS_1;
                 res.previewMode = OnOffSettingValue::OFF;
-                res.safeListeningMode = state.mSafeListeningPreviewMode.mSubmitted
-                    ? OnOffSettingValue::ON
-                    : OnOffSettingValue::OFF;
+                res.safeListeningMode =
+                    state.mSafeListeningPreviewMode.mSubmitted ? OnOffSettingValue::ON : OnOffSettingValue::OFF;
                 SendCommandACK(SafeListeningSetParamSL, res);
             }
             else if (state.mSupport.contains(t2::FunctionType::SAFE_LISTENING_TWS_2))
@@ -992,9 +1017,8 @@ namespace mdr
                 SafeListeningSetParamSL res;
                 res.inquiredType = SafeListeningInquiredType::SAFE_LISTENING_TWS_2;
                 res.previewMode = OnOffSettingValue::OFF;
-                res.safeListeningMode = state.mSafeListeningPreviewMode.mSubmitted
-                    ? OnOffSettingValue::ON
-                    : OnOffSettingValue::OFF;
+                res.safeListeningMode =
+                    state.mSafeListeningPreviewMode.mSubmitted ? OnOffSettingValue::ON : OnOffSettingValue::OFF;
                 SendCommandACK(SafeListeningSetParamSL, res);
             }
             state.mSafeListeningPreviewMode.commit();
@@ -1009,14 +1033,11 @@ namespace mdr
             return SetLastError(MDR_RESULT_ERROR_MALFORMED_PAYLOAD, "MDR V2 protocol info size is not valid");
         const auto result = (v2::t1::ConnectRetProtocolInfo::Deserialize)(command.data(), command.size());
         if (!result)
-            return SetLastError(
-                result.error,
-                result.errMessage ? result.errMessage : "Unable to deserialize MDR V2 protocol info");
-        state.mProtocol = {
-            .version = result.value.protocolVersion,
-            .hasTable1 = result.value.supportTable1Value == v2::EnableDisable::ENABLE,
-            .hasTable2 = result.value.supportTable2Value == v2::EnableDisable::ENABLE
-        };
+            return SetLastError(result.error,
+                                result.errMessage ? result.errMessage : "Unable to deserialize MDR V2 protocol info");
+        state.mProtocol = {.version = result.value.protocolVersion,
+                           .hasTable1 = result.value.supportTable1Value == v2::EnableDisable::ENABLE,
+                           .hasTable2 = result.value.supportTable2Value == v2::EnableDisable::ENABLE};
         Awake(AWAIT_PROTOCOL_INFO);
         return MDR_EVENT_IDENTITY_CHANGED;
     }

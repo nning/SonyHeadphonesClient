@@ -5,10 +5,27 @@ namespace mdr
     using namespace v2;
     using namespace t1;
 
+    namespace
+    {
+        template <typename T>
+        bool DeserializeCapability(Span<const UInt8> cmd, T& out)
+        {
+            auto result = (T::Deserialize)(cmd.data(), cmd.size());
+            if (!result)
+            {
+                MDR_LOG("Ignoring malformed capability: {}", result.errMessage ? result.errMessage : "");
+                return false;
+            }
+            out = std::move(result.value);
+            return true;
+        }
+    }
+
     int HandleSupportFunctionT1(MDRHeadphones* self, Span<const UInt8> cmd)
     {
         Deserialize(ConnectRetSupportFunction, res, cmd);
-        std::fill(self->mDetailsV2.mSupport.table1Functions.begin(), self->mDetailsV2.mSupport.table1Functions.end(), false);
+        std::fill(self->mDetailsV2.mSupport.table1Functions.begin(), self->mDetailsV2.mSupport.table1Functions.end(),
+                  false);
         for (auto fun : res.supportFunctions)
             self->mDetailsV2.mSupport.table1Functions[static_cast<UInt8>(fun.functionType)] = true;
         self->mDetailsV2.mSupport.state = DetailsV2::SupportStates::ADVERTISED;
@@ -97,13 +114,13 @@ namespace mdr
         case MODE_NC_ASM_DUAL_NC_MODE_SWITCH_AND_ASM_SEAMLESS:
         {
             if (self->mDetailsV2.mSupport.contains(
-                t1::FunctionType::MODE_NC_ASM_NOISE_CANCELLING_DUAL_AMBIENT_SOUND_MODE_LEVEL_ADJUSTMENT))
+                    t1::FunctionType::MODE_NC_ASM_NOISE_CANCELLING_DUAL_AMBIENT_SOUND_MODE_LEVEL_ADJUSTMENT))
             {
                 if (command == Command::NCASM_NTFY_PARAM)
                 {
                     Deserialize(NcAsmNtfyParamModeNcDualModeSwitchAsmSeamless, res, cmd);
-                    self->mDetailsV2.mNcAsmChangingAsmLevel.overwrite(
-                        res.valueChangeStatus == ValueChangeStatus::UNDER_CHANGING);
+                    self->mDetailsV2.mNcAsmChangingAsmLevel.overwrite(res.valueChangeStatus ==
+                                                                      ValueChangeStatus::UNDER_CHANGING);
                     self->mDetailsV2.mNcAsmEnabled.overwrite(res.ncAsmTotalEffect == NcAsmOnOffValue::ON);
                     self->mDetailsV2.mNcAsmMode.overwrite(res.ncAsmMode);
                     self->mDetailsV2.mNcAsmFocusOnVoice.overwrite(res.ambientSoundMode == AmbientSoundMode::VOICE);
@@ -112,8 +129,8 @@ namespace mdr
                 else
                 {
                     Deserialize(NcAsmRetParamModeNcDualModeSwitchAsmSeamless, res, cmd);
-                    self->mDetailsV2.mNcAsmChangingAsmLevel.overwrite(
-                        res.valueChangeStatus == ValueChangeStatus::UNDER_CHANGING);
+                    self->mDetailsV2.mNcAsmChangingAsmLevel.overwrite(res.valueChangeStatus ==
+                                                                      ValueChangeStatus::UNDER_CHANGING);
                     self->mDetailsV2.mNcAsmEnabled.overwrite(res.ncAsmTotalEffect == NcAsmOnOffValue::ON);
                     self->mDetailsV2.mNcAsmMode.overwrite(res.ncAsmMode);
                     self->mDetailsV2.mNcAsmFocusOnVoice.overwrite(res.ambientSoundMode == AmbientSoundMode::VOICE);
@@ -126,13 +143,14 @@ namespace mdr
         case MODE_NC_ASM_DUAL_NC_MODE_SWITCH_AND_ASM_SEAMLESS_NA:
         {
             if (self->mDetailsV2.mSupport.contains(
-                t1::FunctionType::MODE_NC_ASM_NOISE_CANCELLING_DUAL_AMBIENT_SOUND_MODE_LEVEL_ADJUSTMENT_NOISE_ADAPTATION))
+                    t1::FunctionType::
+                        MODE_NC_ASM_NOISE_CANCELLING_DUAL_AMBIENT_SOUND_MODE_LEVEL_ADJUSTMENT_NOISE_ADAPTATION))
             {
                 if (command == Command::NCASM_NTFY_PARAM)
                 {
                     Deserialize(NcAsmNtfyParamModeNcDualModeSwitchAsmSeamlessNa, res, cmd);
-                    self->mDetailsV2.mNcAsmChangingAsmLevel.overwrite(
-                        res.valueChangeStatus == ValueChangeStatus::UNDER_CHANGING);
+                    self->mDetailsV2.mNcAsmChangingAsmLevel.overwrite(res.valueChangeStatus ==
+                                                                      ValueChangeStatus::UNDER_CHANGING);
                     self->mDetailsV2.mNcAsmEnabled.overwrite(res.ncAsmTotalEffect == NcAsmOnOffValue::ON);
                     self->mDetailsV2.mNcAsmMode.overwrite(res.ncAsmMode);
                     self->mDetailsV2.mNcAsmFocusOnVoice.overwrite(res.ambientSoundMode == AmbientSoundMode::VOICE);
@@ -143,8 +161,8 @@ namespace mdr
                 else
                 {
                     Deserialize(NcAsmRetParamModeNcDualModeSwitchAsmSeamlessNa, res, cmd);
-                    self->mDetailsV2.mNcAsmChangingAsmLevel.overwrite(
-                        res.valueChangeStatus == ValueChangeStatus::UNDER_CHANGING);
+                    self->mDetailsV2.mNcAsmChangingAsmLevel.overwrite(res.valueChangeStatus ==
+                                                                      ValueChangeStatus::UNDER_CHANGING);
                     self->mDetailsV2.mNcAsmEnabled.overwrite(res.ncAsmTotalEffect == NcAsmOnOffValue::ON);
                     self->mDetailsV2.mNcAsmMode.overwrite(res.ncAsmMode);
                     self->mDetailsV2.mNcAsmFocusOnVoice.overwrite(res.ambientSoundMode == AmbientSoundMode::VOICE);
@@ -163,8 +181,8 @@ namespace mdr
                 if (command == Command::NCASM_NTFY_PARAM)
                 {
                     Deserialize(NcAsmNtfyParamAsmSeamless, res, cmd);
-                    self->mDetailsV2.mNcAsmChangingAsmLevel.overwrite(
-                        res.valueChangeStatus == ValueChangeStatus::UNDER_CHANGING);
+                    self->mDetailsV2.mNcAsmChangingAsmLevel.overwrite(res.valueChangeStatus ==
+                                                                      ValueChangeStatus::UNDER_CHANGING);
                     self->mDetailsV2.mNcAsmEnabled.overwrite(res.ncAsmTotalEffect == NcAsmOnOffValue::ON);
                     self->mDetailsV2.mNcAsmMode.overwrite(NcAsmMode::ASM);
                     self->mDetailsV2.mNcAsmFocusOnVoice.overwrite(res.ambientSoundMode == AmbientSoundMode::VOICE);
@@ -173,8 +191,8 @@ namespace mdr
                 else
                 {
                     Deserialize(NcAsmRetParamAsmSeamless, res, cmd);
-                    self->mDetailsV2.mNcAsmChangingAsmLevel.overwrite(
-                        res.valueChangeStatus == ValueChangeStatus::UNDER_CHANGING);
+                    self->mDetailsV2.mNcAsmChangingAsmLevel.overwrite(res.valueChangeStatus ==
+                                                                      ValueChangeStatus::UNDER_CHANGING);
                     self->mDetailsV2.mNcAsmEnabled.overwrite(res.ncAsmTotalEffect == NcAsmOnOffValue::ON);
                     self->mDetailsV2.mNcAsmMode.overwrite(NcAsmMode::ASM);
                     self->mDetailsV2.mNcAsmFocusOnVoice.overwrite(res.ambientSoundMode == AmbientSoundMode::VOICE);
@@ -297,14 +315,18 @@ namespace mdr
                 if (command == Command::POWER_NTFY_STATUS)
                 {
                     Deserialize(PowerNotifyStatusLeftRightBatteryThreshold, res, cmd);
-                    self->mDetailsV2.mBatteryL = {res.leftBatteryLevel, res.leftBatteryThreshold, res.leftChargingStatus};
-                    self->mDetailsV2.mBatteryR = {res.rightBatteryLevel, res.rightBatteryThreshold, res.rightChargingStatus};
+                    self->mDetailsV2.mBatteryL = {res.leftBatteryLevel, res.leftBatteryThreshold,
+                                                  res.leftChargingStatus};
+                    self->mDetailsV2.mBatteryR = {res.rightBatteryLevel, res.rightBatteryThreshold,
+                                                  res.rightChargingStatus};
                 }
                 else
                 {
                     Deserialize(PowerRetStatusLeftRightBatteryThreshold, res, cmd);
-                    self->mDetailsV2.mBatteryL = {res.leftBatteryLevel, res.leftBatteryThreshold, res.leftChargingStatus};
-                    self->mDetailsV2.mBatteryR = {res.rightBatteryLevel, res.rightBatteryThreshold, res.rightChargingStatus};
+                    self->mDetailsV2.mBatteryL = {res.leftBatteryLevel, res.leftBatteryThreshold,
+                                                  res.leftChargingStatus};
+                    self->mDetailsV2.mBatteryR = {res.rightBatteryLevel, res.rightBatteryThreshold,
+                                                  res.rightChargingStatus};
                 }
                 return self->Sync(MDR_HEADPHONES_SYNC_BATTERY, MDR_EVENT_BATTERY_CHANGED);
             }
@@ -350,6 +372,7 @@ namespace mdr
                 self->mDetailsV2.mPlayTrackTitle = res.playbackNames.value[0].name.value;
                 self->mDetailsV2.mPlayTrackAlbum = res.playbackNames.value[1].name.value;
                 self->mDetailsV2.mPlayTrackArtist = res.playbackNames.value[2].name.value;
+                self->mDetailsV2.mPlayTrackGenre = res.playbackNames.value[3].name.value;
             }
             else
             {
@@ -357,6 +380,7 @@ namespace mdr
                 self->mDetailsV2.mPlayTrackTitle = res.playbackNames.value[0].name.value;
                 self->mDetailsV2.mPlayTrackAlbum = res.playbackNames.value[1].name.value;
                 self->mDetailsV2.mPlayTrackArtist = res.playbackNames.value[2].name.value;
+                self->mDetailsV2.mPlayTrackGenre = res.playbackNames.value[3].name.value;
             }
             return self->Sync(MDR_HEADPHONES_SYNC_PLAYBACK, MDR_EVENT_PLAYBACK_CHANGED);
         }
@@ -379,6 +403,38 @@ namespace mdr
         }
         return MDR_EVENT_UNHANDLED;
     }
+    int HandlePowerCapabilityT1(MDRHeadphones* self, Span<const UInt8> cmd)
+    {
+        PowerInquiredType type{};
+        if (!detail::ReadEnumTag(cmd, type))
+            return MDR_EVENT_UNHANDLED;
+        auto& state = self->mDetailsV2;
+        switch (type)
+        {
+        case PowerInquiredType::AUTO_POWER_OFF:
+        {
+            PowerRetCapabilityAutoPowerOff res;
+            if (!state.mSupport.contains(FunctionType::AUTO_POWER_OFF) || !DeserializeCapability(cmd, res))
+                return MDR_EVENT_UNHANDLED;
+            state.mAutoPowerOffCandidates = std::move(res.candidateElements.value);
+            state.mAutoPowerOffCapabilityKnown = true;
+            return MDR_EVENT_POWER_CHANGED;
+        }
+        case PowerInquiredType::AUTO_POWER_OFF_WEARING_DETECTION:
+        {
+            PowerRetCapabilityAutoPowerOffWithWearingDetection res;
+            if (!state.mSupport.contains(FunctionType::AUTO_POWER_OFF_WITH_WEARING_DETECTION) ||
+                !DeserializeCapability(cmd, res))
+                return MDR_EVENT_UNHANDLED;
+            state.mAutoPowerOffWearingDetectionCandidates = std::move(res.candidateElements.value);
+            state.mAutoPowerOffWearingDetectionCapabilityKnown = true;
+            return MDR_EVENT_POWER_CHANGED;
+        }
+        default:
+            return MDR_EVENT_UNHANDLED;
+        }
+    }
+
     int HandlePowerParamT1(MDRHeadphones* self, Span<const UInt8> cmd)
     {
         PowerInquiredType type{};
@@ -459,79 +515,75 @@ namespace mdr
         return MDR_EVENT_UNHANDLED;
     }
 
+    int GsSlotT1(GsInquiredType type)
+    {
+        switch (type)
+        {
+        case GsInquiredType::GENERAL_SETTING1:
+            return 0;
+        case GsInquiredType::GENERAL_SETTING2:
+            return 1;
+        case GsInquiredType::GENERAL_SETTING3:
+            return 2;
+        case GsInquiredType::GENERAL_SETTING4:
+            return 3;
+        default:
+            return -1;
+        }
+    }
+
     int HandleGsCapabilityT1(MDRHeadphones* self, Span<const UInt8> cmd)
     {
         Deserialize(GsRetCapability, res, cmd);
-        using enum GsInquiredType;
-        switch (res.type)
+        const int slot = GsSlotT1(res.type);
+        if (slot < 0)
+            return MDR_EVENT_UNHANDLED;
+        auto& capability = self->mDetailsV2.mGsCapability[slot];
+        capability = {res.settingType, {res.gsStringFormat, res.value3, res.value4}, {}};
+        if (res.settingType == GsSettingType::LIST_TYPE)
         {
-        case GENERAL_SETTING1:
-        {
-            self->mDetailsV2.mGsCapability[0] = {res.settingType, {res.gsStringFormat, res.value3, res.value4}};
-            return MDR_EVENT_GENERAL_SETTINGS_CHANGED;
+            // e.g. WF-LC900 GENERAL_SETTING3: TAP_SENSITIVITY_SETTING {LOW, HIGH}
+            Deserialize(GsRetCapabilityList, list, cmd);
+            capability.options = std::move(list.elements.value);
         }
-        case GENERAL_SETTING2:
-        {
-            self->mDetailsV2.mGsCapability[1] = {res.settingType, {res.gsStringFormat, res.value3, res.value4}};
-            return MDR_EVENT_GENERAL_SETTINGS_CHANGED;
-        }
-        case GENERAL_SETTING3:
-        {
-            self->mDetailsV2.mGsCapability[2] = {res.settingType, {res.gsStringFormat, res.value3, res.value4}};
-            return MDR_EVENT_GENERAL_SETTINGS_CHANGED;
-        }
-        case GENERAL_SETTING4:
-        {
-            self->mDetailsV2.mGsCapability[3] = {res.settingType, {res.gsStringFormat, res.value3, res.value4}};
-            return MDR_EVENT_GENERAL_SETTINGS_CHANGED;
-        }
-        default:
-            break;
-        }
-        return MDR_EVENT_UNHANDLED;
+        return MDR_EVENT_GENERAL_SETTINGS_CHANGED;
     }
 
     int HandleGsParamT1(MDRHeadphones* self, Span<const UInt8> cmd)
     {
         GsInquiredType type{};
-        if (!detail::ReadEnumTag(cmd, type))
+        GsSettingType settingType{};
+        if (!detail::ReadEnumTag(cmd, type) || !detail::ReadEnumTag(cmd, settingType, 2))
             return MDR_EVENT_UNHANDLED;
-        const auto command = static_cast<Command>(cmd[0]);
-        using enum GsInquiredType;
-        auto Write = [&](MDRProperty<bool>& dstBool) -> int
+        const int slot = GsSlotT1(type);
+        if (slot < 0)
+            return MDR_EVENT_UNHANDLED;
+        const bool notify = static_cast<Command>(cmd[0]) == Command::GENERAL_SETTING_NTNY_PARAM;
+        if (settingType == GsSettingType::LIST_TYPE)
         {
-            if (command == Command::GENERAL_SETTING_NTNY_PARAM)
+            if (notify)
             {
-                Deserialize(GsNotifyParamBoolean, res, cmd);
-                dstBool.overwrite(res.value == GsSettingValue::ON);
-                return MDR_EVENT_GENERAL_SETTINGS_CHANGED;
+                Deserialize(GsNotifyParamList, res, cmd);
+                self->mDetailsV2.mGsParamList[slot].overwrite(res.currentElementIndex);
             }
-            Deserialize(GsRetParamBoolean, res, cmd);
-            dstBool.overwrite(res.value == GsSettingValue::ON);
+            else
+            {
+                Deserialize(GsRetParamList, res, cmd);
+                self->mDetailsV2.mGsParamList[slot].overwrite(res.currentElementIndex);
+            }
             return MDR_EVENT_GENERAL_SETTINGS_CHANGED;
-        };
-        switch (type)
-        {
-        case GENERAL_SETTING1:
-        {
-            return Write(self->mDetailsV2.mGsParamBool[0]);
         }
-        case GENERAL_SETTING2:
+        if (notify)
         {
-            return Write(self->mDetailsV2.mGsParamBool[1]);
+            Deserialize(GsNotifyParamBoolean, res, cmd);
+            self->mDetailsV2.mGsParamBool[slot].overwrite(res.value == GsSettingValue::ON);
         }
-        case GENERAL_SETTING3:
+        else
         {
-            return Write(self->mDetailsV2.mGsParamBool[2]);
+            Deserialize(GsRetParamBoolean, res, cmd);
+            self->mDetailsV2.mGsParamBool[slot].overwrite(res.value == GsSettingValue::ON);
         }
-        case GENERAL_SETTING4:
-        {
-            return Write(self->mDetailsV2.mGsParamBool[3]);
-        }
-        default:
-            break;
-        }
-        return MDR_EVENT_UNHANDLED;
+        return MDR_EVENT_GENERAL_SETTINGS_CHANGED;
     }
 
     int HandleAudioCapabilityT1(MDRHeadphones* self, Span<const UInt8> cmd)
@@ -555,7 +607,37 @@ namespace mdr
         default:
             break;
         }
-        return MDR_EVENT_UNHANDLED;
+        auto* status = self->mDetailsV2.listeningStatusFor(type);
+        const auto store = [&](auto res) -> int
+        {
+            if (!status || !DeserializeCapability(cmd, res))
+                return MDR_EVENT_UNHANDLED;
+            status->exclusive = std::move(res.exclusiveFunctions.value);
+            return MDR_EVENT_LISTENING_MODE_CHANGED;
+        };
+        switch (type)
+        {
+        case BGM_MODE:
+        case BGM_MODE_AND_ERRORCODE:
+            return store(AudioRetCapabilityBGMMode{});
+        case UPMIX_CINEMA:
+            return store(AudioRetCapabilityUpmixCinema{});
+        case VOICE_CONTENTS:
+            return store(AudioRetCapabilityVoiceContents{});
+        case SOUND_LEAKAGE_REDUCTION:
+            return store(AudioRetCapabilitySoundLeakageReduction{});
+        default:
+            return MDR_EVENT_UNHANDLED;
+        }
+    }
+
+    // Resumes a commit waiting on this listening mode's RET_STATUS/RET_PARAM
+    int HandleAwakeListeningReply(MDRHeadphones* self, Command command, AudioInquiredType type)
+    {
+        if ((command == Command::AUDIO_RET_STATUS || command == Command::AUDIO_RET_PARAM) &&
+            type == self->mDetailsV2.mAwaitedListeningReply)
+            self->Awake(MDRHeadphones::AWAIT_LISTENING_REPLY);
+        return MDR_EVENT_LISTENING_MODE_CHANGED;
     }
 
     int HandleAudioStatusT1(MDRHeadphones* self, Span<const UInt8> cmd)
@@ -588,7 +670,38 @@ namespace mdr
         default:
             break;
         }
-        return MDR_EVENT_UNHANDLED;
+
+        /* Listening modes */
+        auto* status = self->mDetailsV2.listeningStatusFor(type);
+        if (!status)
+            return MDR_EVENT_UNHANDLED;
+        const auto command = static_cast<Command>(cmd[0]);
+        if (type == BGM_MODE_AND_ERRORCODE)
+        {
+            if (command == Command::AUDIO_NTFY_STATUS)
+            {
+                Deserialize(AudioNotifyStatusBGMModeErrorCode, res, cmd);
+                status->available = res.status == EnableDisable::ENABLE;
+                status->errors = std::move(res.errorCodeList.value);
+            }
+            else
+            {
+                Deserialize(AudioRetStatusBGMModeErrorCode, res, cmd);
+                status->available = res.status == EnableDisable::ENABLE;
+                status->errors = std::move(res.errorCodeList.value);
+            }
+        }
+        else if (command == Command::AUDIO_NTFY_STATUS)
+        {
+            Deserialize(AudioNotifyStatusCommon, res, cmd);
+            status->available = res.status == EnableDisable::ENABLE;
+        }
+        else
+        {
+            Deserialize(AudioRetStatusCommon, res, cmd);
+            status->available = res.status == EnableDisable::ENABLE;
+        }
+        return HandleAwakeListeningReply(self, command, type);
     }
 
     int HandleAudioParamT1(MDRHeadphones* self, Span<const UInt8> cmd)
@@ -601,23 +714,29 @@ namespace mdr
         switch (type)
         {
         case CONNECTION_MODE:
+        case CONNECTION_MODE_WITH_LDAC_STATUS:
+        case CONNECTION_MODE_CLASSIC_AUDIO_LE_AUDIO:
         {
-            if (self->mDetailsV2.mSupport.contains(
-                t1::FunctionType::CONNECTION_MODE_SOUND_QUALITY_CONNECTION_QUALITY))
+            auto& state = self->mDetailsV2;
+            AudioInquiredType expected{};
+            if (!state.connectionModeInquiredType(expected) || type != expected)
+                return MDR_EVENT_UNHANDLED;
+            if (command == Command::AUDIO_NTFY_PARAM && type == CONNECTION_MODE_CLASSIC_AUDIO_LE_AUDIO)
             {
-                if (command == Command::AUDIO_NTFY_PARAM)
-                {
-                    Deserialize(AudioNtfyParamConnection, res, cmd);
-                    self->mDetailsV2.mAudioPriorityMode.overwrite(res.settingValue);
-                }
-                else
-                {
-                    Deserialize(AudioRetParamConnection, res, cmd);
-                    self->mDetailsV2.mAudioPriorityMode.overwrite(res.settingValue);
-                }
-                return MDR_EVENT_CONNECTION_MODE_CHANGED;
+                Deserialize(AudioNtfyParamConnectionModeClassicAudioLeAudio, res, cmd);
+                state.mAudioPriorityMode.overwrite(res.settingValue);
             }
-            return MDR_EVENT_UNHANDLED;
+            else if (command == Command::AUDIO_NTFY_PARAM)
+            {
+                Deserialize(AudioNtfyParamConnection, res, cmd);
+                state.mAudioPriorityMode.overwrite(res.settingValue);
+            }
+            else
+            {
+                Deserialize(AudioRetParamConnection, res, cmd);
+                state.mAudioPriorityMode.overwrite(res.settingValue);
+            }
+            return MDR_EVENT_CONNECTION_MODE_CHANGED;
         }
         case UPSCALING:
         {
@@ -654,7 +773,7 @@ namespace mdr
                     self->mDetailsV2.mBGMModeEnabled.overwrite(res.onOffSettingValue == OnOffSettingValue::ON);
                     self->mDetailsV2.mBGMModeRoomSize.overwrite(res.targetRoomSize);
                 }
-                return MDR_EVENT_LISTENING_MODE_CHANGED;
+                return HandleAwakeListeningReply(self, command, type);
             }
             return MDR_EVENT_UNHANDLED;
         }
@@ -672,7 +791,7 @@ namespace mdr
                     Deserialize(AudioRetParamUpmixCinema, res, cmd);
                     self->mDetailsV2.mUpmixCinemaEnabled.overwrite(res.onOffSettingValue == OnOffSettingValue::ON);
                 }
-                return MDR_EVENT_LISTENING_MODE_CHANGED;
+                return HandleAwakeListeningReply(self, command, type);
             }
             return MDR_EVENT_UNHANDLED;
         }
@@ -690,7 +809,7 @@ namespace mdr
                     Deserialize(AudioRetParamVoiceContents, res, cmd);
                     self->mDetailsV2.mVoiceContentsEnabled.overwrite(res.onOffSettingValue == OnOffSettingValue::ON);
                 }
-                return MDR_EVENT_LISTENING_MODE_CHANGED;
+                return HandleAwakeListeningReply(self, command, type);
             }
             return MDR_EVENT_UNHANDLED;
         }
@@ -701,14 +820,16 @@ namespace mdr
                 if (command == Command::AUDIO_NTFY_PARAM)
                 {
                     Deserialize(AudioNotifyParamSoundLeakageReduction, res, cmd);
-                    self->mDetailsV2.mSoundLeakageReductionEnabled.overwrite(res.onOffSettingValue == OnOffSettingValue::ON);
+                    self->mDetailsV2.mSoundLeakageReductionEnabled.overwrite(res.onOffSettingValue ==
+                                                                             OnOffSettingValue::ON);
                 }
                 else
                 {
                     Deserialize(AudioRetParamSoundLeakageReduction, res, cmd);
-                    self->mDetailsV2.mSoundLeakageReductionEnabled.overwrite(res.onOffSettingValue == OnOffSettingValue::ON);
+                    self->mDetailsV2.mSoundLeakageReductionEnabled.overwrite(res.onOffSettingValue ==
+                                                                             OnOffSettingValue::ON);
                 }
-                return MDR_EVENT_LISTENING_MODE_CHANGED;
+                return HandleAwakeListeningReply(self, command, type);
             }
             return MDR_EVENT_UNHANDLED;
         }
@@ -723,8 +844,18 @@ namespace mdr
         SystemInquiredType type{};
         if (!detail::ReadEnumTag(cmd, type))
             return MDR_EVENT_UNHANDLED;
+        if (type == SystemInquiredType::VOICE_ASSISTANT_SETTINGS)
+        {
+            auto& state = self->mDetailsV2;
+            SystemRetCapabilityVoiceAssistantSettings res;
+            if (!state.mSupport.contains(FunctionType::VOICE_ASSISTANT_SETTINGS) || !DeserializeCapability(cmd, res))
+                return MDR_EVENT_UNHANDLED;
+            state.mVoiceAssistantKeyType = res.voiceAssistantKeyType;
+            state.mVoiceAssistants = std::move(res.voiceAssistantList.value);
+            return MDR_EVENT_VOICE_ASSISTANT_CHANGED;
+        }
         SystemInquiredType advertisedType{};
-        if (!AssignableSettingsInquiredType(self->mDetailsV2, advertisedType) || type != advertisedType)
+        if (!self->mDetailsV2.assignableSettingsInquiredType(advertisedType) || type != advertisedType)
             return MDR_EVENT_UNHANDLED;
 
         using enum SystemInquiredType;
@@ -759,7 +890,7 @@ namespace mdr
         case PLAYBACK_CONTROL_BY_WEARING:
         {
             if (self->mDetailsV2.mSupport.contains(
-                t1::FunctionType::PLAYBACK_CONTROL_BY_WEARING_REMOVING_HEADPHONE_ON_OFF))
+                    t1::FunctionType::PLAYBACK_CONTROL_BY_WEARING_REMOVING_HEADPHONE_ON_OFF))
             {
                 if (command == Command::SYSTEM_NTFY_PARAM)
                 {
@@ -779,7 +910,7 @@ namespace mdr
         case ASSIGNABLE_SETTINGS_WITH_LIMITATION:
         {
             SystemInquiredType advertisedType{};
-            if (!AssignableSettingsInquiredType(self->mDetailsV2, advertisedType) || type != advertisedType)
+            if (!self->mDetailsV2.assignableSettingsInquiredType(advertisedType) || type != advertisedType)
                 return MDR_EVENT_UNHANDLED;
 
             if (type == ASSIGNABLE_SETTINGS_WITH_LIMITATION)
@@ -846,10 +977,50 @@ namespace mdr
             }
             return MDR_EVENT_UNHANDLED;
         }
+        case VOICE_ASSISTANT_SETTINGS:
+        {
+            if (self->mDetailsV2.mSupport.contains(t1::FunctionType::VOICE_ASSISTANT_SETTINGS))
+            {
+                if (command == Command::SYSTEM_NTFY_PARAM)
+                {
+                    Deserialize(SystemNotifyParamVoiceAssistantSettings, res, cmd);
+                    self->mDetailsV2.mVoiceAssistant.overwrite(res.voiceAssistant);
+                }
+                else
+                {
+                    Deserialize(SystemRetParamVoiceAssistantSettings, res, cmd);
+                    self->mDetailsV2.mVoiceAssistant.overwrite(res.voiceAssistant);
+                }
+                return MDR_EVENT_VOICE_ASSISTANT_CHANGED;
+            }
+            return MDR_EVENT_UNHANDLED;
+        }
         default:
             break;
         }
         return MDR_EVENT_UNHANDLED;
+    }
+
+    int HandleSystemStatusT1(MDRHeadphones* self, Span<const UInt8> cmd)
+    {
+        SystemInquiredType type{};
+        if (!detail::ReadEnumTag(cmd, type))
+            return MDR_EVENT_UNHANDLED;
+        // The XM6 also pushes VOICE_ASSISTANT_WAKE_WORD here without advertising it.
+        if (type != SystemInquiredType::VOICE_ASSISTANT_SETTINGS ||
+            !self->mDetailsV2.mSupport.contains(t1::FunctionType::VOICE_ASSISTANT_SETTINGS))
+            return MDR_EVENT_UNHANDLED;
+        if (static_cast<Command>(cmd[0]) == Command::SYSTEM_NTFY_STATUS)
+        {
+            Deserialize(SystemNotifyStatusCommon, res, cmd);
+            self->mDetailsV2.mVoiceAssistantAvailable = res.status == EnableDisable::ENABLE;
+        }
+        else
+        {
+            Deserialize(SystemRetStatusCommonStatus, res, cmd);
+            self->mDetailsV2.mVoiceAssistantAvailable = res.status == EnableDisable::ENABLE;
+        }
+        return MDR_EVENT_VOICE_ASSISTANT_CHANGED;
     }
 
     int HandleSystemExtParamT1(MDRHeadphones* self, Span<const UInt8> cmd)
@@ -907,10 +1078,12 @@ namespace mdr
         EqEbbInquiredType type{};
         if (!detail::ReadEnumTag(cmd, type))
             return MDR_EVENT_UNHANDLED;
-        auto Store = [&](const auto& presets)
+        auto Store = [&](const auto& res)
         {
+            self->mDetailsV2.mEqCapabilityBands = res.band;
+            self->mDetailsV2.mEqCapabilityStep = res.step;
             self->mDetailsV2.mEqPresets.clear();
-            for (const auto& preset : presets)
+            for (const auto& preset : res.eqPresets)
                 self->mDetailsV2.mEqPresets.push_back({preset.presetId, preset.name.value});
         };
         using enum EqEbbInquiredType;
@@ -920,14 +1093,15 @@ namespace mdr
         case PRESET_EQ_NONCUSTOMIZABLE:
         case PRESET_EQ_AND_ERRORCODE:
         {
+            // e.g. WH-1000XM6 answers PRESET_EQ_AND_ERRORCODE: 10 bands, 13 steps, 9 presets
             Deserialize(EqEbbRetCapabilityEq, res, cmd);
-            Store(res.eqPresets);
+            Store(res);
             return MDR_EVENT_EQUALIZER_CHANGED;
         }
         case PRESET_EQ_AND_ULT_MODE:
         {
             Deserialize(EqEbbRetCapabilityEqAndUltMode, res, cmd);
-            Store(res.eqPresets);
+            Store(res);
             return MDR_EVENT_EQUALIZER_CHANGED;
         }
         default:
@@ -936,96 +1110,53 @@ namespace mdr
         return MDR_EVENT_UNHANDLED;
     }
 
+    int HandleEqEbbExtendedInfoT1(MDRHeadphones* self, Span<const UInt8> cmd)
+    {
+        EqEbbInquiredType type{};
+        if (!detail::ReadEnumTag(cmd, type) || type != EqEbbInquiredType::PRESET_EQ)
+            return MDR_EVENT_UNHANDLED;
+        // e.g. WH-1000XM6: 10 x HZ {31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000}
+        Deserialize(EqEbbRetExtendedInfoEq, res, cmd);
+        self->mDetailsV2.mEqBandInfo = std::move(res.bandInfos.value);
+        return MDR_EVENT_EQUALIZER_CHANGED;
+    }
+
+    // Raw steps -> Clear Bass + bands. The layout comes from the capability and band info; see DetailsV2.
+    void ApplyEqBandSteps(MDRHeadphones* self, const Vector<UInt8>& steps)
+    {
+        auto& state = self->mDetailsV2;
+        if (steps.empty())
+            return;
+        const int offset = state.EqStepOffset(steps.size());
+        const bool clearBass = state.EqHasClearBass(steps.size());
+        state.mEqRawLayoutKnown = true;
+        state.mEqRawClearBass = clearBass;
+        Vector<int> bands;
+        bands.reserve(steps.size());
+        for (size_t i = clearBass ? 1 : 0; i < steps.size(); ++i)
+            bands.push_back(static_cast<int>(steps[i]) - offset);
+        state.mEqClearBass.overwrite(clearBass ? static_cast<int>(steps[0]) - offset : 0);
+        state.mEqConfig.overwrite(std::move(bands));
+    }
+
     int HandleEqEbbParamT1(MDRHeadphones* self, Span<const UInt8> cmd)
     {
         EqEbbInquiredType type{};
-        if (!detail::ReadEnumTag(cmd, type))
+        if (!detail::ReadEnumTag(cmd, type) || type != EqEbbInquiredType::PRESET_EQ)
             return MDR_EVENT_UNHANDLED;
-        using enum EqEbbInquiredType;
-        switch (type)
+        if (static_cast<Command>(cmd[0]) == Command::EQEBB_NTFY_PARAM)
         {
-        case PRESET_EQ:
+            Deserialize(EqEbbNtfyParamEq, res, cmd);
+            self->mDetailsV2.mEqPresetId.overwrite(res.parameter.presetId);
+            ApplyEqBandSteps(self, res.parameter.bandSteps.value);
+        }
+        else
         {
-            const auto command = static_cast<Command>(cmd[0]);
-            if (command == Command::EQEBB_NTFY_PARAM)
-            {
-                Deserialize(EqEbbNtfyParamEq, res, cmd);
-                self->mDetailsV2.mEqPresetId.overwrite(res.parameter.presetId);
-                switch (res.parameter.bandSteps.size())
-                {
-                case 0:
-                    return MDR_EVENT_EQUALIZER_CHANGED;
-                case 6:
-                    self->mDetailsV2.mEqClearBass.overwrite(res.parameter.bandSteps.value[0] - 10);
-                    self->mDetailsV2.mEqConfig.overwrite({
-                        res.parameter.bandSteps.value[1] - 10, // 400
-                        res.parameter.bandSteps.value[2] - 10, // 1k
-                        res.parameter.bandSteps.value[3] - 10, // 2.5k
-                        res.parameter.bandSteps.value[4] - 10, // 6.3k
-                        res.parameter.bandSteps.value[5] - 10, // 16k
-                    });
-                    return MDR_EVENT_EQUALIZER_CHANGED;
-                case 10:
-                    self->mDetailsV2.mEqClearBass.overwrite(0); // Unavailable
-                    self->mDetailsV2.mEqConfig.overwrite({
-                        res.parameter.bandSteps.value[0] - 6, // 31
-                        res.parameter.bandSteps.value[1] - 6, // 63
-                        res.parameter.bandSteps.value[2] - 6, // 125
-                        res.parameter.bandSteps.value[3] - 6, // 250
-                        res.parameter.bandSteps.value[4] - 6, // 500
-                        res.parameter.bandSteps.value[5] - 6, // 1k
-                        res.parameter.bandSteps.value[6] - 6, // 2k
-                        res.parameter.bandSteps.value[7] - 6, // 4k
-                        res.parameter.bandSteps.value[8] - 6, // 8k
-                        res.parameter.bandSteps.value[9] - 6, // 16k
-                    });
-                    return MDR_EVENT_EQUALIZER_CHANGED;
-                default:
-                    break;
-                }
-            }
-            else
-            {
-                Deserialize(EqEbbRetParamEq, res, cmd);
-                self->mDetailsV2.mEqPresetId.overwrite(res.parameter.presetId);
-                switch (res.parameter.bandSteps.size())
-                {
-                case 0:
-                    return MDR_EVENT_EQUALIZER_CHANGED;
-                case 6:
-                    self->mDetailsV2.mEqClearBass.overwrite(res.parameter.bandSteps.value[0] - 10);
-                    self->mDetailsV2.mEqConfig.overwrite({
-                        res.parameter.bandSteps.value[1] - 10, // 400
-                        res.parameter.bandSteps.value[2] - 10, // 1k
-                        res.parameter.bandSteps.value[3] - 10, // 2.5k
-                        res.parameter.bandSteps.value[4] - 10, // 6.3k
-                        res.parameter.bandSteps.value[5] - 10, // 16k
-                    });
-                    return MDR_EVENT_EQUALIZER_CHANGED;
-                case 10:
-                    self->mDetailsV2.mEqClearBass.overwrite(0); // Unavailable
-                    self->mDetailsV2.mEqConfig.overwrite({
-                        res.parameter.bandSteps.value[0] - 6, // 31
-                        res.parameter.bandSteps.value[1] - 6, // 63
-                        res.parameter.bandSteps.value[2] - 6, // 125
-                        res.parameter.bandSteps.value[3] - 6, // 250
-                        res.parameter.bandSteps.value[4] - 6, // 500
-                        res.parameter.bandSteps.value[5] - 6, // 1k
-                        res.parameter.bandSteps.value[6] - 6, // 2k
-                        res.parameter.bandSteps.value[7] - 6, // 4k
-                        res.parameter.bandSteps.value[8] - 6, // 8k
-                        res.parameter.bandSteps.value[9] - 6, // 16k
-                    });
-                    return MDR_EVENT_EQUALIZER_CHANGED;
-                default:
-                    break;
-                }
-            }
+            Deserialize(EqEbbRetParamEq, res, cmd);
+            self->mDetailsV2.mEqPresetId.overwrite(res.parameter.presetId);
+            ApplyEqBandSteps(self, res.parameter.bandSteps.value);
         }
-        default:
-            break;
-        }
-        return MDR_EVENT_UNHANDLED;
+        return MDR_EVENT_EQUALIZER_CHANGED;
     }
 
     int HandleAlertParamT1(MDRHeadphones* self, Span<const UInt8> cmd)
@@ -1120,6 +1251,8 @@ namespace mdr
         case PLAY_RET_PARAM:
         case PLAY_NTFY_PARAM:
             return HandlePlayParamT1(self, cmd);
+        case POWER_RET_CAPABILITY:
+            return HandlePowerCapabilityT1(self, cmd);
         case POWER_RET_PARAM:
         case POWER_NTFY_PARAM:
             return HandlePowerParamT1(self, cmd);
@@ -1141,6 +1274,9 @@ namespace mdr
             return HandleAudioParamT1(self, cmd);
         case SYSTEM_RET_CAPABILITY:
             return HandleSystemCapabilityT1(self, cmd);
+        case SYSTEM_RET_STATUS:
+        case SYSTEM_NTFY_STATUS:
+            return HandleSystemStatusT1(self, cmd);
         case SYSTEM_RET_PARAM:
         case SYSTEM_NTFY_PARAM:
             return HandleSystemParamT1(self, cmd);
@@ -1149,6 +1285,8 @@ namespace mdr
             return HandleSystemExtParamT1(self, cmd);
         case EQEBB_RET_CAPABILITY:
             return HandleEqEbbCapabilityT1(self, cmd);
+        case EQEBB_RET_EXTENDED_INFO:
+            return HandleEqEbbExtendedInfoT1(self, cmd);
         case EQEBB_RET_STATUS:
         case EQEBB_NTFY_STATUS:
             return HandleEqEbbStatusT1(self, cmd);
